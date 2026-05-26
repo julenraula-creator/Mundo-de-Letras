@@ -1,0 +1,2352 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>🕵️ Detective de Letras — Deluxe</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,900;1,700&family=Special+Elite&family=Crimson+Text:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+/* ══════════════════════════════════════════
+   ROOT VARIABLES
+══════════════════════════════════════════ */
+:root {
+  --sepia-dark: #120b06;
+  --sepia-mid:  #2e1c0e;
+  --paper:      #f5e6c8;
+  --ink:        #1a100a;
+  --gold:       #c9922a;
+  --gold-light: #f0b84a;
+  --gold-dim:   rgba(201,146,42,0.25);
+  --red:        #8b1a1a;
+  --green:      #1a5c2a;
+  --blue:       #1a3a5c;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'Crimson Text', serif;
+  background: var(--sepia-dark);
+  color: var(--paper);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ── noise + vignette ── */
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
+  pointer-events: none; z-index: 9000; opacity: 0.5;
+}
+body::after {
+  content: '';
+  position: fixed; inset: 0;
+  background: radial-gradient(ellipse at center, transparent 35%, rgba(0,0,0,0.72) 100%);
+  pointer-events: none; z-index: 8999;
+}
+
+/* ══════════════════════════════════════════
+   SCREENS — show/hide
+══════════════════════════════════════════ */
+.screen { display: none; min-height: 100vh; }
+.screen.active { display: flex; flex-direction: column; align-items: center; }
+
+/* ══════════════════════════════════════════
+   NAV TABS (top menu bar)
+══════════════════════════════════════════ */
+.nav-bar {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  background: rgba(8,4,1,0.9);
+  border-bottom: 1px solid var(--gold-dim);
+  backdrop-filter: blur(10px);
+  position: sticky; top: 0; z-index: 100;
+}
+
+.nav-tab {
+  font-family: 'Special Elite', cursive;
+  font-size: 11px;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: rgba(201,146,42,0.5);
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  padding: 14px 24px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.nav-tab:hover { color: var(--gold); }
+.nav-tab.active {
+  color: var(--gold-light);
+  border-bottom-color: var(--gold);
+}
+
+/* music controls */
+.music-controls {
+  position: absolute; right: 14px;
+  display: flex; align-items: center; gap: 8px;
+}
+.btn-mute {
+  font-size: 16px; background: none;
+  border: 1px solid rgba(201,146,42,0.3); border-radius: 3px;
+  color: var(--gold); padding: 5px 9px;
+  cursor: pointer; opacity: 0.8; transition: all 0.2s;
+}
+.btn-mute:hover { opacity: 1; border-color: var(--gold); background: rgba(201,146,42,0.1); }
+
+/* mini visualizer */
+.viz {
+  display: flex; align-items: flex-end; gap: 2px;
+  height: 18px; opacity: 0.55;
+}
+.viz-bar {
+  width: 3px; background: var(--gold); border-radius: 2px;
+  animation: vizDance 0.5s ease-in-out infinite alternate;
+}
+.viz-bar:nth-child(1){height:35%;animation-delay:0s}
+.viz-bar:nth-child(2){height:70%;animation-delay:.08s}
+.viz-bar:nth-child(3){height:100%;animation-delay:.18s}
+.viz-bar:nth-child(4){height:60%;animation-delay:.12s}
+.viz-bar:nth-child(5){height:40%;animation-delay:.04s}
+@keyframes vizDance {
+  from { transform: scaleY(0.25); }
+  to   { transform: scaleY(1); }
+}
+.viz.paused .viz-bar { animation-play-state: paused; transform: scaleY(0.25); }
+
+/* ══════════════════════════════════════════
+   SHARED COMPONENTS
+══════════════════════════════════════════ */
+.page-header {
+  text-align: center;
+  padding: 50px 20px 20px;
+  width: 100%;
+}
+.ornament {
+  font-family: 'Special Elite', cursive;
+  font-size: 11px;
+  letter-spacing: 7px;
+  color: var(--gold);
+  opacity: 0.7;
+  margin-bottom: 8px;
+}
+.page-title {
+  font-family: 'Playfair Display', serif;
+  font-size: clamp(34px,7vw,62px);
+  font-weight: 900;
+  color: var(--paper);
+  text-shadow: 0 0 60px rgba(201,146,42,0.4), 3px 3px 0 rgba(0,0,0,0.5);
+  line-height: 1;
+  animation: titleGlow 4s ease-in-out infinite;
+}
+@keyframes titleGlow {
+  0%,100% { text-shadow: 0 0 60px rgba(201,146,42,0.35), 3px 3px 0 rgba(0,0,0,0.5); }
+  50%      { text-shadow: 0 0 100px rgba(201,146,42,0.65), 3px 3px 0 rgba(0,0,0,0.5); }
+}
+.page-sub {
+  font-family: 'Special Elite', cursive;
+  font-size: 12px;
+  letter-spacing: 4px;
+  color: rgba(240,184,74,0.6);
+  margin-top: 6px;
+}
+.gold-divider {
+  display: flex; align-items: center; gap: 12px;
+  width: 100%; max-width: 560px;
+  padding: 0 20px; margin: 24px 0;
+}
+.gold-divider::before,.gold-divider::after {
+  content:''; flex:1; height:1px;
+  background: linear-gradient(90deg,transparent,var(--gold),transparent);
+}
+.gold-divider span { color:var(--gold); font-size:16px; }
+
+/* ══════════════════════════════════════════
+   SCREEN 1 — MENU / LEVELS
+══════════════════════════════════════════ */
+#screen-menu {
+  background:
+    linear-gradient(rgba(8,4,1,0.6),rgba(8,4,1,0.75)),
+    repeating-linear-gradient(45deg,transparent,transparent 40px,rgba(201,146,42,0.025) 40px,rgba(201,146,42,0.025) 41px);
+}
+
+/* score ribbon */
+.score-ribbon {
+  display: flex; gap: 28px;
+  background: rgba(201,146,42,0.06);
+  border: 1px solid var(--gold-dim);
+  border-radius: 4px;
+  padding: 14px 32px;
+  margin-bottom: 32px;
+}
+.score-ribbon-item { text-align: center; }
+.score-ribbon-val {
+  font-family: 'Playfair Display', serif;
+  font-size: 26px; font-weight: 900;
+  color: var(--gold-light);
+}
+.score-ribbon-lbl {
+  font-family: 'Special Elite', cursive;
+  font-size: 9px; letter-spacing: 3px;
+  color: rgba(201,146,42,0.6);
+  text-transform: uppercase;
+}
+
+/* level grid */
+#niveles {
+  display: grid;
+  grid-template-columns: repeat(4,1fr);
+  gap: 18px;
+  max-width: 720px;
+  width: 100%;
+  padding: 0 20px 60px;
+}
+
+.caso {
+  aspect-ratio: 1;
+  background: linear-gradient(135deg,#3a2210,#1e1008);
+  border: 1px solid var(--gold-dim);
+  border-radius: 4px;
+  display: flex; flex-direction: column;
+  justify-content: center; align-items: center;
+  cursor: pointer; position: relative;
+  transition: all 0.3s cubic-bezier(0.34,1.56,0.64,1);
+  box-shadow: 0 4px 20px rgba(0,0,0,0.6), inset 0 1px 0 rgba(201,146,42,0.12);
+  overflow: hidden;
+  animation: cardReveal 0.5s both;
+}
+.caso::before {
+  content:''; position:absolute; top:0; left:0; right:0; height:3px;
+  background: linear-gradient(90deg,transparent,var(--gold),transparent);
+}
+.caso:nth-child(1){animation-delay:.04s} .caso:nth-child(2){animation-delay:.08s}
+.caso:nth-child(3){animation-delay:.12s} .caso:nth-child(4){animation-delay:.16s}
+.caso:nth-child(5){animation-delay:.20s} .caso:nth-child(6){animation-delay:.24s}
+.caso:nth-child(7){animation-delay:.28s} .caso:nth-child(8){animation-delay:.32s}
+.caso:nth-child(9){animation-delay:.36s} .caso:nth-child(10){animation-delay:.40s}
+.caso:nth-child(11){animation-delay:.44s}.caso:nth-child(12){animation-delay:.48s}
+@keyframes cardReveal {
+  from { opacity:0; transform:translateY(18px) scale(0.88); }
+  to   { opacity:1; transform:translateY(0) scale(1); }
+}
+.caso-num {
+  font-family:'Playfair Display',serif;
+  font-size:30px; font-weight:900; color:var(--paper); line-height:1;
+}
+.caso-lbl {
+  font-family:'Special Elite',cursive; font-size:8px;
+  letter-spacing:3px; color:var(--gold); margin-top:4px;
+}
+.caso-stars { position:absolute; bottom:7px; font-size:9px; letter-spacing:2px; }
+.caso:hover {
+  transform:translateY(-6px) scale(1.05);
+  border-color:var(--gold);
+  box-shadow:0 16px 40px rgba(0,0,0,0.8),0 0 28px rgba(201,146,42,0.25),inset 0 1px 0 rgba(201,146,42,0.35);
+}
+.caso:hover .caso-num { color:var(--gold-light); }
+.lock { cursor:not-allowed; opacity:0.38; filter:grayscale(0.5); }
+.lock:hover { transform:none; box-shadow:0 4px 20px rgba(0,0,0,0.6),inset 0 1px 0 rgba(201,146,42,0.12); }
+
+/* ══════════════════════════════════════════
+   SCREEN 2 — GAME
+══════════════════════════════════════════ */
+#screen-game {
+  background:
+    linear-gradient(rgba(6,3,1,0.65),rgba(6,3,1,0.82)),
+    repeating-linear-gradient(-45deg,transparent,transparent 60px,rgba(201,146,42,0.018) 60px,rgba(201,146,42,0.018) 61px);
+}
+
+/* top game bar */
+.game-topbar {
+  width:100%; padding:12px 24px;
+  display:flex; align-items:center; justify-content:space-between;
+  border-bottom:1px solid var(--gold-dim);
+  background:rgba(8,4,1,0.75); backdrop-filter:blur(10px);
+}
+.btn-back {
+  font-family:'Special Elite',cursive; font-size:11px;
+  letter-spacing:3px; text-transform:uppercase;
+  color:var(--gold); background:transparent;
+  border:1px solid var(--gold-dim); padding:8px 16px;
+  border-radius:2px; cursor:pointer; transition:all 0.2s;
+}
+.btn-back:hover { background:rgba(201,146,42,0.1); border-color:var(--gold); }
+
+#game-title {
+  font-family:'Playfair Display',serif;
+  font-size:18px; color:var(--paper); letter-spacing:2px;
+}
+
+/* live score + combo + timer */
+.live-stats {
+  display:flex; gap:16px; align-items:center;
+}
+.stat-chip {
+  text-align:center;
+  background:rgba(201,146,42,0.07);
+  border:1px solid var(--gold-dim);
+  border-radius:3px; padding:5px 12px;
+}
+.stat-val {
+  font-family:'Playfair Display',serif;
+  font-size:20px; font-weight:900; color:var(--gold-light);
+  line-height:1;
+}
+.stat-lbl {
+  font-family:'Special Elite',cursive;
+  font-size:8px; letter-spacing:2px; color:rgba(201,146,42,0.55);
+}
+.stat-chip.combo-active { border-color:var(--gold); background:rgba(201,146,42,0.14); }
+.stat-chip.combo-active .stat-val { color:#fff5a0; }
+
+/* timer bar */
+.timer-track {
+  width:100%; height:3px;
+  background:rgba(201,146,42,0.1);
+}
+.timer-fill {
+  height:100%;
+  background:linear-gradient(90deg,var(--gold),var(--gold-light));
+  transition:width 0.25s linear;
+  box-shadow:0 0 8px rgba(201,146,42,0.5);
+}
+.timer-fill.danger {
+  background:linear-gradient(90deg,#8b1a1a,#c94040);
+  box-shadow:0 0 8px rgba(139,26,26,0.7);
+}
+
+/* game content */
+.game-content {
+  flex:1; display:flex; flex-direction:column;
+  align-items:center; justify-content:center;
+  padding:20px; width:100%; max-width:680px; margin:0 auto;
+}
+
+#detective {
+  font-size:86px; line-height:1; margin-bottom:8px;
+  animation:detFloat 3s ease-in-out infinite;
+  filter:drop-shadow(0 10px 30px rgba(0,0,0,0.8));
+}
+@keyframes detFloat {
+  0%,100%{transform:translateY(0) rotate(-1deg);}
+  50%{transform:translateY(-10px) rotate(1deg);}
+}
+
+.case-file {
+  background:rgba(245,230,200,0.055);
+  border:1px solid var(--gold-dim); border-radius:4px;
+  padding:18px 44px; margin-bottom:18px; position:relative;
+  text-align:center;
+}
+.case-file::before {
+  content:'EXPEDIENTE SECRETO';
+  position:absolute; top:-1px; left:50%; transform:translateX(-50%);
+  font-family:'Special Elite',cursive; font-size:8px; letter-spacing:4px;
+  color:var(--gold); background:var(--sepia-dark); padding:0 10px; white-space:nowrap;
+}
+.case-lbl {
+  font-family:'Special Elite',cursive; font-size:9px;
+  letter-spacing:4px; color:rgba(201,146,42,0.55); margin-bottom:6px;
+}
+#emoji {
+  font-size:78px; line-height:1;
+  animation:emojiPulse 2s ease-in-out infinite;
+  filter:drop-shadow(0 4px 16px rgba(0,0,0,0.5));
+}
+@keyframes emojiPulse {
+  0%,100%{transform:scale(1);}50%{transform:scale(1.07);}
+}
+
+/* answer row */
+.answer-area { margin-bottom:20px; width:100%; text-align:center; }
+.answer-lbl {
+  font-family:'Special Elite',cursive; font-size:9px;
+  letter-spacing:5px; color:rgba(201,146,42,0.45); margin-bottom:8px;
+}
+#respuesta {
+  font-family:'Playfair Display',serif;
+  font-size:40px; font-weight:700; letter-spacing:14px;
+  min-height:62px; display:flex; align-items:center; justify-content:center;
+  color:var(--gold-light);
+  text-shadow:0 0 30px rgba(240,184,74,0.35);
+  border-bottom:2px solid var(--gold-dim);
+  padding-bottom:6px; text-transform:uppercase;
+}
+#respuesta.shake { animation:shake 0.38s ease; }
+@keyframes shake {
+  0%,100%{transform:translateX(0);}
+  20%{transform:translateX(-8px);} 40%{transform:translateX(8px);}
+  60%{transform:translateX(-5px);} 80%{transform:translateX(5px);}
+}
+
+/* letter buttons */
+.letras {
+  display:flex; flex-wrap:wrap; justify-content:center;
+  gap:9px; margin-bottom:22px; max-width:540px;
+}
+.letras button {
+  font-family:'Playfair Display',serif;
+  font-size:24px; font-weight:700;
+  width:54px; height:54px;
+  background:linear-gradient(145deg,#3a2515,#1e1008);
+  border:1px solid rgba(201,146,42,0.42);
+  border-radius:4px; color:var(--paper); cursor:pointer;
+  transition:all 0.16s cubic-bezier(0.34,1.56,0.64,1);
+  box-shadow:0 4px 0 rgba(0,0,0,0.6),inset 0 1px 0 rgba(201,146,42,0.18);
+  position:relative; top:0; text-transform:uppercase;
+}
+.letras button:hover:not(:disabled) {
+  background:linear-gradient(145deg,#5a3820,#2e1a0e);
+  border-color:var(--gold); color:var(--gold-light);
+  transform:translateY(-3px);
+  box-shadow:0 7px 0 rgba(0,0,0,0.6),0 0 18px rgba(201,146,42,0.3),inset 0 1px 0 rgba(201,146,42,0.3);
+}
+.letras button:active:not(:disabled) {
+  top:3px;
+  box-shadow:0 1px 0 rgba(0,0,0,0.6),inset 0 1px 0 rgba(201,146,42,0.2);
+}
+.letras button:disabled {
+  background:linear-gradient(145deg,#181008,#110a04);
+  border-color:rgba(201,146,42,0.08);
+  color:rgba(245,230,200,0.18); box-shadow:none; cursor:not-allowed;
+}
+
+/* action buttons */
+.actions { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; margin-bottom:18px; }
+.btn-action {
+  font-family:'Special Elite',cursive; font-size:12px;
+  letter-spacing:2px; text-transform:uppercase;
+  padding:11px 20px; border-radius:2px; border:1px solid; cursor:pointer; transition:all 0.2s;
+}
+.btn-solve {
+  background:linear-gradient(135deg,#1a5c2a,#0f3a18);
+  border-color:rgba(26,92,42,0.8); color:#8adf9a;
+  box-shadow:0 3px 0 rgba(0,0,0,0.5),0 0 18px rgba(26,92,42,0.25);
+}
+.btn-solve:hover {
+  background:linear-gradient(135deg,#22753a,#1a5c2a);
+  transform:translateY(-2px); color:#c0f5c8;
+  box-shadow:0 5px 0 rgba(0,0,0,0.5),0 0 28px rgba(26,92,42,0.45);
+}
+.btn-delete {
+  background:linear-gradient(135deg,#3a1a10,#1e0c08);
+  border-color:rgba(139,26,26,0.5); color:#e8a0a0;
+  box-shadow:0 3px 0 rgba(0,0,0,0.5);
+}
+.btn-delete:hover { background:linear-gradient(135deg,#5a2015,#3a1008); transform:translateY(-2px); }
+.btn-clear {
+  background:transparent;
+  border-color:rgba(201,146,42,0.2); color:rgba(201,146,42,0.5);
+}
+.btn-clear:hover { border-color:rgba(201,146,42,0.6); color:var(--gold); }
+
+/* result */
+#resultado {
+  font-family:'Playfair Display',serif;
+  font-size:26px; font-weight:700; min-height:40px;
+  letter-spacing:2px; transition:all 0.3s;
+}
+.result-correct { color:#6ddb7e; text-shadow:0 0 28px rgba(109,219,126,0.5); animation:resultPop 0.4s cubic-bezier(0.34,1.56,0.64,1); }
+.result-wrong   { color:#db6d6d; text-shadow:0 0 28px rgba(219,109,109,0.5); animation:resultPop 0.4s cubic-bezier(0.34,1.56,0.64,1); }
+@keyframes resultPop { from{transform:scale(0.4);opacity:0;} to{transform:scale(1);opacity:1;} }
+
+/* score popup */
+.score-popup {
+  position:fixed; pointer-events:none; z-index:700;
+  font-family:'Playfair Display',serif; font-weight:900;
+  font-size:28px; color:var(--gold-light);
+  text-shadow:0 0 20px rgba(240,184,74,0.7);
+  animation:popFloat 1.1s ease-out forwards;
+}
+@keyframes popFloat {
+  0%   { transform:translateY(0) scale(0.6); opacity:1; }
+  60%  { transform:translateY(-50px) scale(1.1); opacity:1; }
+  100% { transform:translateY(-90px) scale(0.8); opacity:0; }
+}
+
+/* progress */
+.progress-track { width:100%; max-width:380px; margin-top:18px; }
+.progress-lbl {
+  font-family:'Special Elite',cursive; font-size:9px;
+  letter-spacing:4px; color:rgba(201,146,42,0.45); text-align:center; margin-bottom:7px;
+}
+.progress-bar {
+  width:100%; height:4px;
+  background:rgba(201,146,42,0.1); border-radius:2px; overflow:hidden;
+}
+.progress-fill {
+  height:100%;
+  background:linear-gradient(90deg,var(--gold),var(--gold-light));
+  border-radius:2px; transition:width 0.5s cubic-bezier(0.34,1.56,0.64,1);
+  box-shadow:0 0 10px rgba(201,146,42,0.5);
+}
+.progress-dots { display:flex; justify-content:center; gap:9px; margin-top:9px; }
+.dot {
+  width:9px; height:9px; border-radius:50%;
+  border:1px solid rgba(201,146,42,0.3); background:transparent; transition:all 0.4s;
+}
+.dot.filled { background:var(--gold); border-color:var(--gold-light); box-shadow:0 0 10px rgba(201,146,42,0.6); }
+
+/* ══════════════════════════════════════════
+   SCREEN 3 — SCOREBOARD
+══════════════════════════════════════════ */
+#screen-score {
+  background:
+    linear-gradient(rgba(6,3,1,0.6),rgba(6,3,1,0.78)),
+    repeating-linear-gradient(30deg,transparent,transparent 50px,rgba(201,146,42,0.02) 50px,rgba(201,146,42,0.02) 51px);
+}
+
+.score-container {
+  width:100%; max-width:640px; padding:0 20px 60px;
+}
+
+/* personal best card */
+.best-card {
+  background:linear-gradient(135deg,rgba(201,146,42,0.1),rgba(201,146,42,0.04));
+  border:1px solid rgba(201,146,42,0.35); border-radius:6px;
+  padding:28px 36px; margin-bottom:32px;
+  display:flex; gap:24px; align-items:center; justify-content:center;
+  flex-wrap:wrap;
+}
+.best-stat { text-align:center; }
+.best-val {
+  font-family:'Playfair Display',serif;
+  font-size:42px; font-weight:900;
+  color:var(--gold-light);
+  text-shadow:0 0 30px rgba(240,184,74,0.45);
+}
+.best-lbl {
+  font-family:'Special Elite',cursive; font-size:9px;
+  letter-spacing:4px; color:rgba(201,146,42,0.55);
+  text-transform:uppercase; margin-top:2px;
+}
+.best-sep { width:1px; height:60px; background:var(--gold-dim); }
+
+/* leaderboard list */
+.leaderboard-lbl {
+  font-family:'Special Elite',cursive; font-size:10px;
+  letter-spacing:5px; color:rgba(201,146,42,0.5);
+  text-transform:uppercase; margin-bottom:14px; text-align:center;
+}
+.score-row {
+  display:flex; align-items:center; gap:14px;
+  background:rgba(255,255,255,0.028);
+  border:1px solid rgba(201,146,42,0.1); border-radius:3px;
+  padding:12px 18px; margin-bottom:8px;
+  transition:all 0.2s;
+}
+.score-row:hover { border-color:var(--gold-dim); background:rgba(201,146,42,0.05); }
+.score-rank {
+  font-family:'Playfair Display',serif; font-size:22px; font-weight:900;
+  color:rgba(201,146,42,0.35); width:36px; text-align:center;
+}
+.score-rank.gold   { color:#ffd700; text-shadow:0 0 14px rgba(255,215,0,0.5); }
+.score-rank.silver { color:#c0c0c0; }
+.score-rank.bronze { color:#cd7f32; }
+.score-info { flex:1; }
+.score-name {
+  font-family:'Playfair Display',serif; font-size:18px;
+  color:var(--paper); font-weight:700;
+}
+.score-meta {
+  font-family:'Special Elite',cursive; font-size:9px;
+  letter-spacing:2px; color:rgba(201,146,42,0.5);
+}
+.score-pts {
+  font-family:'Playfair Display',serif; font-size:24px; font-weight:900;
+  color:var(--gold-light); text-align:right;
+}
+.score-empty {
+  text-align:center; padding:40px;
+  font-family:'Special Elite',cursive; font-size:13px;
+  letter-spacing:3px; color:rgba(201,146,42,0.3);
+}
+
+/* ══════════════════════════════════════════
+   SCREEN 4 — REWARDS / LOGROS
+══════════════════════════════════════════ */
+#screen-rewards {
+  background:
+    linear-gradient(rgba(6,3,1,0.6),rgba(6,3,1,0.78)),
+    repeating-linear-gradient(-30deg,transparent,transparent 50px,rgba(201,146,42,0.018) 50px,rgba(201,146,42,0.018) 51px);
+}
+
+.rewards-container {
+  width:100%; max-width:700px; padding:0 20px 60px;
+}
+
+/* reward grid */
+.rewards-grid {
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(200px,1fr));
+  gap:16px; margin-bottom:32px;
+}
+
+.reward-card {
+  background:linear-gradient(135deg,#2a1a0e,#180e06);
+  border:1px solid rgba(201,146,42,0.2); border-radius:6px;
+  padding:22px 16px; text-align:center;
+  transition:all 0.3s cubic-bezier(0.34,1.56,0.64,1);
+  position:relative; overflow:hidden;
+  animation:cardReveal 0.5s both;
+}
+.reward-card::before {
+  content:''; position:absolute; top:0; left:0; right:0; height:2px;
+  background:linear-gradient(90deg,transparent,rgba(201,146,42,0.4),transparent);
+}
+.reward-card.earned {
+  border-color:rgba(201,146,42,0.5);
+  background:linear-gradient(135deg,#3a2415,#221408);
+  box-shadow:0 0 20px rgba(201,146,42,0.15);
+}
+.reward-card.earned::before {
+  background:linear-gradient(90deg,transparent,var(--gold),transparent);
+}
+.reward-card:hover { transform:translateY(-4px); }
+.reward-card.earned:hover { box-shadow:0 10px 30px rgba(201,146,42,0.25); }
+
+.reward-icon {
+  font-size:46px; margin-bottom:10px; display:block;
+  filter:grayscale(1) opacity(0.35);
+  transition:all 0.4s;
+}
+.reward-card.earned .reward-icon { filter:none; animation:iconPop 0.5s cubic-bezier(0.34,1.56,0.64,1); }
+@keyframes iconPop { from{transform:scale(0.4);} to{transform:scale(1);} }
+
+.reward-name {
+  font-family:'Playfair Display',serif;
+  font-size:16px; font-weight:700;
+  color:rgba(245,230,200,0.4); margin-bottom:4px;
+  transition:color 0.3s;
+}
+.reward-card.earned .reward-name { color:var(--paper); }
+
+.reward-desc {
+  font-family:'Special Elite',cursive; font-size:9px;
+  letter-spacing:2px; color:rgba(201,146,42,0.3); line-height:1.6;
+  transition:color 0.3s;
+}
+.reward-card.earned .reward-desc { color:rgba(201,146,42,0.6); }
+
+.reward-badge {
+  position:absolute; top:10px; right:10px;
+  font-family:'Special Elite',cursive; font-size:7px;
+  letter-spacing:2px; text-transform:uppercase;
+  background:var(--gold); color:var(--ink);
+  padding:2px 6px; border-radius:2px;
+  opacity:0; transition:opacity 0.3s;
+}
+.reward-card.earned .reward-badge { opacity:1; }
+
+/* progress summary */
+.rewards-summary {
+  background:rgba(201,146,42,0.06);
+  border:1px solid var(--gold-dim); border-radius:4px;
+  padding:20px; text-align:center; margin-bottom:24px;
+}
+.rewards-pct {
+  font-family:'Playfair Display',serif;
+  font-size:48px; font-weight:900; color:var(--gold-light);
+}
+.rewards-pct-lbl {
+  font-family:'Special Elite',cursive; font-size:10px;
+  letter-spacing:4px; color:rgba(201,146,42,0.5);
+}
+.rewards-prog-bar {
+  width:100%; height:6px;
+  background:rgba(201,146,42,0.1); border-radius:3px;
+  overflow:hidden; margin-top:12px;
+}
+.rewards-prog-fill {
+  height:100%;
+  background:linear-gradient(90deg,var(--gold),var(--gold-light));
+  border-radius:3px;
+  box-shadow:0 0 12px rgba(201,146,42,0.5);
+  transition:width 1s cubic-bezier(0.34,1.56,0.64,1);
+}
+
+/* ══════════════════════════════════════════
+   WIN OVERLAY
+══════════════════════════════════════════ */
+#winOverlay {
+  display:none; position:fixed; inset:0;
+  background:rgba(4,2,1,0.93);
+  z-index:500; flex-direction:column;
+  align-items:center; justify-content:center;
+  animation:overlayIn 0.4s ease;
+}
+@keyframes overlayIn { from{opacity:0;} to{opacity:1;} }
+.win-content { text-align:center; animation:winPop 0.5s cubic-bezier(0.34,1.56,0.64,1); }
+@keyframes winPop { from{transform:scale(0.5) translateY(40px);opacity:0;} to{transform:scale(1) translateY(0);opacity:1;} }
+.win-icon { font-size:90px; margin-bottom:16px; }
+.win-title {
+  font-family:'Playfair Display',serif; font-size:50px; font-weight:900;
+  color:var(--gold-light); text-shadow:0 0 60px rgba(240,184,74,0.6); margin-bottom:6px;
+}
+.win-sub { font-family:'Special Elite',cursive; font-size:12px; letter-spacing:5px; color:rgba(201,146,42,0.6); margin-bottom:12px; }
+.win-score {
+  font-family:'Playfair Display',serif; font-size:36px; font-weight:700;
+  color:var(--paper); margin-bottom:32px;
+}
+.win-score span { color:var(--gold-light); }
+
+/* new reward flash */
+.new-reward-flash {
+  background:rgba(201,146,42,0.1); border:1px solid rgba(201,146,42,0.4);
+  border-radius:6px; padding:16px 28px; margin-bottom:28px;
+  display:none;
+}
+.new-reward-flash.show { display:block; }
+.nrf-label { font-family:'Special Elite',cursive; font-size:10px; letter-spacing:4px; color:var(--gold); margin-bottom:6px; }
+.nrf-name { font-family:'Playfair Display',serif; font-size:22px; font-weight:700; color:var(--paper); }
+
+.btn-win-row { display:flex; gap:14px; justify-content:center; flex-wrap:wrap; }
+.btn-win {
+  font-family:'Special Elite',cursive; font-size:12px;
+  letter-spacing:3px; text-transform:uppercase;
+  padding:14px 32px; border:none; border-radius:2px;
+  cursor:pointer; transition:all 0.2s;
+}
+.btn-win-primary {
+  background:linear-gradient(135deg,var(--gold),#a07020);
+  color:var(--ink); box-shadow:0 4px 28px rgba(201,146,42,0.4);
+}
+.btn-win-primary:hover { transform:translateY(-3px); box-shadow:0 8px 38px rgba(201,146,42,0.6); }
+.btn-win-secondary {
+  background:transparent; color:var(--gold);
+  border:1px solid var(--gold-dim);
+}
+.btn-win-secondary:hover { border-color:var(--gold); background:rgba(201,146,42,0.08); }
+
+/* particles */
+.particle {
+  position:fixed; pointer-events:none; font-size:20px;
+  animation:particleFly 1.2s ease-out forwards; z-index:600;
+}
+@keyframes particleFly {
+  0%{transform:translate(0,0) scale(1);opacity:1;}
+  100%{transform:translate(var(--tx),var(--ty)) scale(0);opacity:0;}
+}
+
+/* toast */
+.toast {
+  position:fixed; bottom:30px; left:50%; transform:translateX(-50%);
+  background:rgba(20,12,6,0.95); border:1px solid var(--gold-dim);
+  border-radius:4px; padding:12px 26px;
+  font-family:'Special Elite',cursive; font-size:12px;
+  letter-spacing:3px; color:var(--gold-light);
+  z-index:800; animation:toastIn 0.4s ease, toastOut 0.4s ease 2.5s forwards;
+}
+@keyframes toastIn { from{opacity:0;transform:translateX(-50%) translateY(20px);} to{opacity:1;transform:translateX(-50%) translateY(0);} }
+@keyframes toastOut { from{opacity:1;} to{opacity:0;} }
+
+/* ══ SHOP ══ */
+.shop-container { width:100%; max-width:720px; padding:0 20px 60px; }
+.shop-wallet { display:flex; align-items:center; justify-content:center; gap:12px;
+  background:rgba(201,146,42,.07); border:1px solid var(--gold-dim); border-radius:4px;
+  padding:14px 28px; margin-bottom:24px; }
+.shop-wallet-icon { font-size:28px; }
+.shop-wallet-val { font-family:'Playfair Display',serif; font-size:36px; font-weight:900;
+  color:var(--gold-light); text-shadow:0 0 20px rgba(240,184,74,.4); }
+.shop-wallet-lbl { font-family:'Special Elite',cursive; font-size:9px; letter-spacing:4px;
+  color:rgba(201,146,42,.55); }
+.shop-sec-lbl { font-family:'Special Elite',cursive; font-size:9px; letter-spacing:5px;
+  color:rgba(201,146,42,.42); text-align:center; margin:18px 0 12px; }
+.shop-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr));
+  gap:14px; margin-bottom:24px; }
+.shop-card { background:linear-gradient(135deg,#2e1c0c,#190e06);
+  border:1px solid var(--gold-dim); border-radius:6px;
+  padding:22px 16px; text-align:center; position:relative;
+  transition:all .3s cubic-bezier(.34,1.56,.64,1); animation:cardReveal .5s both; }
+.shop-card::before { content:''; position:absolute; top:0; left:0; right:0; height:2px;
+  background:linear-gradient(90deg,transparent,rgba(201,146,42,.35),transparent); }
+.shop-card:hover { transform:translateY(-4px); border-color:rgba(201,146,42,.4);
+  box-shadow:0 12px 28px rgba(0,0,0,.7); }
+.shop-card.owned { border-color:rgba(240,184,74,.5);
+  background:linear-gradient(135deg,#3a2415,#221408);
+  box-shadow:0 0 16px rgba(201,146,42,.12); }
+.shop-card.owned::before { background:linear-gradient(90deg,transparent,var(--gold-light),transparent); }
+.shop-icon { font-size:46px; margin-bottom:10px; display:block; transition:transform .3s; }
+.shop-card:hover .shop-icon { transform:scale(1.1); }
+.shop-name { font-family:'Playfair Display',serif; font-size:16px; font-weight:700;
+  color:var(--paper); margin-bottom:5px; }
+.shop-desc { font-family:'Special Elite',cursive; font-size:8px; letter-spacing:2px;
+  color:rgba(201,146,42,.48); line-height:1.6; margin-bottom:12px; }
+.shop-uses { font-family:'Special Elite',cursive; font-size:8px; letter-spacing:2px;
+  color:rgba(201,146,42,.4); margin-bottom:10px; }
+.shop-price { font-family:'Playfair Display',serif; font-size:20px; font-weight:900;
+  color:var(--gold-light); margin-bottom:12px; }
+.btn-buy { font-family:'Special Elite',cursive; font-size:10px; letter-spacing:2px;
+  text-transform:uppercase; padding:9px 16px; border:1px solid;
+  border-radius:2px; cursor:pointer; transition:.2s; width:100%; }
+.btn-buy-ok { background:linear-gradient(135deg,#1a5c2a,#0f3a18);
+  border-color:rgba(26,92,42,.8); color:#8adf9a;
+  box-shadow:0 3px 0 rgba(0,0,0,.5); }
+.btn-buy-ok:hover { background:linear-gradient(135deg,#22753a,#1a5c2a);
+  transform:translateY(-2px); color:#c0f5c8; }
+.btn-buy-poor { background:rgba(139,26,26,.15); border-color:rgba(139,26,26,.4);
+  color:rgba(219,109,109,.55); cursor:not-allowed; }
+.btn-buy-owned { background:rgba(201,146,42,.1); border-color:rgba(201,146,42,.3);
+  color:var(--gold); cursor:default; }
+.btn-equip { font-family:'Special Elite',cursive; font-size:10px; letter-spacing:2px;
+  text-transform:uppercase; padding:7px 14px; border:1px solid rgba(201,146,42,.28);
+  border-radius:2px; cursor:pointer; transition:.2s; background:rgba(201,146,42,.07);
+  color:rgba(201,146,42,.65); width:100%; margin-top:6px; }
+.btn-equip:hover { border-color:var(--gold); color:var(--gold-light); background:rgba(201,146,42,.14); }
+.btn-equip.equipped { background:rgba(240,184,74,.18); border-color:var(--gold-light); color:var(--gold-light); }
+.owned-badge { position:absolute; top:9px; right:9px; font-family:'Special Elite',cursive;
+  font-size:6px; letter-spacing:2px; background:var(--gold); color:var(--ink);
+  padding:2px 5px; border-radius:2px; }
+
+/* toast */
+.toast { position:fixed; bottom:28px; left:50%; transform:translateX(-50%);
+  background:rgba(14,8,4,.96); border:1px solid var(--gold-dim); border-radius:4px;
+  padding:11px 22px; font-family:'Special Elite',cursive; font-size:11px;
+  letter-spacing:3px; color:var(--gold-light); z-index:900;
+  animation:toastIn .35s ease, toastOut .35s ease 2.4s forwards; white-space:nowrap; }
+@keyframes toastIn  { from{opacity:0;transform:translateX(-50%) translateY(16px)} to{opacity:1;transform:translateX(-50%) translateY(0)} }
+@keyframes toastOut { from{opacity:1} to{opacity:0} }
+
+/* coins in ribbon */
+.score-ribbon-val.coins { font-size:20px; }
+
+/* no-timer mode: hide timer bar & chip */
+.no-timer .timer-track { opacity:0; pointer-events:none; }
+.no-timer #timerVal  { display:none; }
+.no-timer .timer-lbl { display:none; }
+
+/* ══════════════════════════════════════════
+   SPLASH DE BIENVENIDA
+══════════════════════════════════════════ */
+#splashScreen {
+  position: fixed; inset: 0;
+  background: radial-gradient(ellipse at center, #2e1c0e 0%, #0a0501 100%);
+  z-index: 10000;
+  display: flex; align-items: center; justify-content: center;
+  flex-direction: column;
+  animation: splashIn 0.6s ease;
+}
+#splashScreen.hiding {
+  animation: splashOut 0.6s ease forwards;
+}
+@keyframes splashIn  { from { opacity:0; } to { opacity:1; } }
+@keyframes splashOut { from { opacity:1; } to { opacity:0; pointer-events:none; } }
+
+.splash-content {
+  text-align: center;
+  animation: splashPop 0.7s cubic-bezier(0.34,1.56,0.64,1) 0.2s both;
+}
+@keyframes splashPop {
+  from { transform: scale(0.7) translateY(30px); opacity:0; }
+  to   { transform: scale(1)   translateY(0);    opacity:1; }
+}
+.splash-icon {
+  font-size: 88px; line-height:1; margin-bottom: 16px;
+  filter: drop-shadow(0 10px 30px rgba(201,146,42,0.5));
+  animation: splashFloat 3s ease-in-out infinite;
+}
+@keyframes splashFloat {
+  0%,100% { transform: translateY(0) rotate(-2deg); }
+  50%     { transform: translateY(-12px) rotate(2deg); }
+}
+.splash-title {
+  font-family: 'Playfair Display', serif;
+  font-size: clamp(38px, 9vw, 70px);
+  font-weight: 900; color: var(--paper); line-height: 1;
+  text-shadow: 0 0 60px rgba(201,146,42,0.5), 3px 3px 0 rgba(0,0,0,0.5);
+  margin-bottom: 10px;
+}
+.splash-sub {
+  font-family: 'Special Elite', cursive;
+  font-size: 11px; letter-spacing: 6px;
+  color: rgba(201,146,42,0.55); margin-bottom: 44px;
+}
+.splash-btn {
+  display: inline-flex; align-items: center; gap: 12px;
+  font-family: 'Special Elite', cursive;
+  font-size: 14px; letter-spacing: 3px; text-transform: uppercase;
+  background: linear-gradient(135deg, #c9922a, #f0b84a);
+  color: #120b06; border: none; border-radius: 6px;
+  padding: 16px 36px; cursor: pointer;
+  box-shadow: 0 6px 24px rgba(201,146,42,0.5), 0 0 0 0 rgba(201,146,42,0.3);
+  transition: all 0.2s;
+  animation: splashBtnPulse 2s ease-in-out infinite;
+  margin-bottom: 18px;
+}
+@keyframes splashBtnPulse {
+  0%,100% { box-shadow: 0 6px 24px rgba(201,146,42,0.45), 0 0 0 0   rgba(201,146,42,0.25); }
+  60%     { box-shadow: 0 6px 24px rgba(201,146,42,0.65), 0 0 0 14px rgba(201,146,42,0);    }
+}
+.splash-btn:hover { transform: translateY(-3px) scale(1.04); box-shadow: 0 10px 32px rgba(201,146,42,0.7); }
+.splash-btn-icon { font-size: 22px; }
+.splash-skip {
+  display: block; background: none; border: none;
+  font-family: 'Special Elite', cursive; font-size: 11px;
+  letter-spacing: 3px; color: rgba(201,146,42,0.35);
+  cursor: pointer; transition: color 0.2s;
+}
+.splash-skip:hover { color: rgba(201,146,42,0.7); }
+
+/* ══════════════════════════════════════════
+   TOOLTIP DE VOZ (guía contextual)
+══════════════════════════════════════════ */
+#voiceTooltip {
+  position: fixed; bottom: 28px; left: 50%;
+  transform: translateX(-50%) translateY(100px);
+  z-index: 9500; pointer-events: none;
+  transition: transform 0.45s cubic-bezier(0.34,1.56,0.64,1), opacity 0.35s;
+  opacity: 0; width: min(94vw, 580px);
+}
+#voiceTooltip.visible {
+  transform: translateX(-50%) translateY(0);
+  opacity: 1; pointer-events: all;
+}
+.vt-inner {
+  background: linear-gradient(135deg, #2e1c0e, #1a0f06);
+  border: 1px solid rgba(201,146,42,0.55);
+  border-radius: 12px;
+  padding: 16px 20px;
+  display: flex; align-items: center; gap: 14px;
+  box-shadow: 0 10px 40px rgba(0,0,0,0.75), 0 0 24px rgba(201,146,42,0.12);
+}
+.vt-wave {
+  display: flex; align-items: center; gap: 3px;
+  min-width: 28px;
+}
+.vt-wave span {
+  display: block; width: 4px; border-radius: 2px;
+  background: var(--gold);
+  animation: vtBar 0.55s ease-in-out infinite alternate;
+}
+.vt-wave span:nth-child(1){height:8px; animation-delay:0s}
+.vt-wave span:nth-child(2){height:20px;animation-delay:.1s}
+.vt-wave span:nth-child(3){height:28px;animation-delay:.2s}
+.vt-wave span:nth-child(4){height:18px;animation-delay:.15s}
+.vt-wave span:nth-child(5){height:10px;animation-delay:.05s}
+@keyframes vtBar {
+  from { transform: scaleY(0.25); opacity:0.5; }
+  to   { transform: scaleY(1);    opacity:1;   }
+}
+#voiceTooltip.paused .vt-wave span {
+  animation-play-state: paused; transform: scaleY(0.25); opacity:0.3;
+}
+.vt-text {
+  flex: 1;
+  font-family: 'Crimson Text', serif; font-size: 15px; line-height: 1.5;
+  color: var(--paper);
+}
+.vt-skip {
+  font-family: 'Special Elite', cursive; font-size: 10px;
+  letter-spacing: 2px; text-transform: uppercase;
+  background: rgba(201,146,42,0.1);
+  border: 1px solid rgba(201,146,42,0.3); border-radius: 4px;
+  color: var(--gold); padding: 6px 12px; cursor: pointer;
+  white-space: nowrap; transition: all 0.2s;
+}
+.vt-skip:hover { background: rgba(201,146,42,0.2); border-color: var(--gold); }
+
+/* highlight de elementos guiados */
+.guide-highlight {
+  outline: 2px solid var(--gold) !important;
+  outline-offset: 4px !important;
+  box-shadow: 0 0 0 6px rgba(201,146,42,0.2) !important;
+  transition: outline 0.3s, box-shadow 0.3s !important;
+}
+
+/* responsive */
+@media (max-width:540px) {
+  #niveles { grid-template-columns:repeat(3,1fr); gap:12px; }
+  .page-title { font-size:32px; }
+  .letras button { width:48px; height:48px; font-size:20px; }
+  #respuesta { font-size:30px; letter-spacing:10px; }
+  #emoji { font-size:62px; }
+  #detective { font-size:70px; }
+  .rewards-grid { grid-template-columns:repeat(2,1fr); }
+  .shop-grid { grid-template-columns:repeat(2,1fr); }
+  .live-stats { gap:8px; }
+  .stat-chip { padding:4px 8px; }
+  .stat-val { font-size:17px; }
+}
+</style>
+</head>
+<body>
+
+<!-- ══ NAV BAR ══ -->
+<div class="nav-bar" id="navBar">
+  <button class="nav-tab active" id="tab-menu"    onclick="showTab('menu')">🕵️ Casos</button>
+  <button class="nav-tab"        id="tab-score"   onclick="showTab('score')">📋 Marcador</button>
+  <button class="nav-tab"        id="tab-rewards" onclick="showTab('rewards')">🏅 Logros</button>
+  <button class="nav-tab"        id="tab-shop"    onclick="showTab('shop')">🛒 Tienda</button>
+  <div class="music-controls">
+    <span id="navCoins" style="font-family:'Playfair Display',serif;font-size:13px;font-weight:700;color:var(--gold-light);padding:5px 8px;background:rgba(201,146,42,.1);border:1px solid var(--gold-dim);border-radius:3px;">🪙 0</span>
+    <div class="viz" id="viz">
+      <div class="viz-bar"></div><div class="viz-bar"></div>
+      <div class="viz-bar"></div><div class="viz-bar"></div>
+      <div class="viz-bar"></div>
+    </div>
+    <button class="btn-mute" id="muteBtn" onclick="toggleMute()" title="Música / Silencio">🎵</button>
+  </div>
+</div>
+
+<!-- ══ SCREEN: MENU ══ -->
+<div class="screen active" id="screen-menu">
+  <div class="page-header">
+    <div class="ornament">— Agencia de Investigaciones —</div>
+    <div class="page-title">🕵️ Detective<br>de Letras</div>
+    <div class="page-sub">Descifra el expediente</div>
+  </div>
+
+  <div class="gold-divider"><span>✦</span></div>
+
+  <div class="score-ribbon" id="ribbonStats">
+    <div class="score-ribbon-item">
+      <div class="score-ribbon-val" id="ribbonTotal">0</div>
+      <div class="score-ribbon-lbl">Puntos Totales</div>
+    </div>
+    <div class="score-ribbon-item">
+      <div class="score-ribbon-val" id="ribbonBest">0</div>
+      <div class="score-ribbon-lbl">Mejor Racha</div>
+    </div>
+    <div class="score-ribbon-item">
+      <div class="score-ribbon-val coins" id="ribbonCoins">🪙 0</div>
+      <div class="score-ribbon-lbl">Monedas</div>
+    </div>
+    <div class="score-ribbon-item">
+      <div class="score-ribbon-val" id="ribbonCasos">0</div>
+      <div class="score-ribbon-lbl">Casos Resueltos</div>
+    </div>
+  </div>
+
+  <div id="niveles"></div>
+</div>
+
+<!-- ══ SCREEN: GAME ══ -->
+<div class="screen" id="screen-game">
+  <div class="game-topbar">
+    <button class="btn-back" onclick="volverMenu()">← Menú</button>
+    <div id="game-title">Caso 1</div>
+    <div class="live-stats">
+      <div class="stat-chip" id="comboChip">
+        <div class="stat-val" id="comboVal">x1</div>
+        <div class="stat-lbl">Combo</div>
+      </div>
+      <div class="stat-chip">
+        <div class="stat-val" id="liveScore">0</div>
+        <div class="stat-lbl">Pts</div>
+      </div>
+      <div class="stat-chip">
+        <div class="stat-val" id="liveCoins">🪙0</div>
+        <div class="stat-lbl">Monedas</div>
+      </div>
+      <div class="stat-chip" id="timerChip">
+        <div class="stat-val" id="timerVal">30</div>
+        <div class="stat-lbl timer-lbl">Seg</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="timer-track">
+    <div class="timer-fill" id="timerFill" style="width:100%"></div>
+  </div>
+
+  <div class="game-content">
+    <div id="detective">🕵️‍♂️</div>
+
+    <div class="case-file">
+      <div class="case-lbl">Pista Visual</div>
+      <div id="emoji">🐱</div>
+    </div>
+
+    <div class="answer-area">
+      <div class="answer-lbl">Tu respuesta</div>
+      <div id="respuesta"></div>
+    </div>
+
+    <div class="letras" id="letras"></div>
+
+    <div class="actions">
+      <button class="btn-action btn-solve"  onclick="verificar()">✓ Resolver</button>
+      <button class="btn-action btn-delete" onclick="quitarUltima()">↩ Borrar</button>
+      <button class="btn-action btn-clear"  onclick="limpiarTodo()">✕ Limpiar</button>
+    </div>
+
+    <div id="resultado"></div>
+
+    <div class="progress-track">
+      <div class="progress-lbl">Progreso del caso</div>
+      <div class="progress-bar">
+        <div class="progress-fill" id="progressFill" style="width:0%"></div>
+      </div>
+      <div class="progress-dots" id="progressDots"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ SCREEN: SCORE ══ -->
+<div class="screen" id="screen-score">
+  <div class="page-header">
+    <div class="ornament">— Registro de Casos —</div>
+    <div class="page-title">📋 Marcador</div>
+    <div class="page-sub">Mejores investigadores</div>
+  </div>
+  <div class="gold-divider"><span>✦</span></div>
+
+  <div class="score-container">
+    <div class="best-card">
+      <div class="best-stat">
+        <div class="best-val" id="bestScore">0</div>
+        <div class="best-lbl">Mejor Puntuación</div>
+      </div>
+      <div class="best-sep"></div>
+      <div class="best-stat">
+        <div class="best-val" id="bestCombo">0</div>
+        <div class="best-lbl">Mejor Combo</div>
+      </div>
+      <div class="best-sep"></div>
+      <div class="best-stat">
+        <div class="best-val" id="totalCasos">0</div>
+        <div class="best-lbl">Casos Totales</div>
+      </div>
+    </div>
+
+    <div class="leaderboard-lbl">— Historial de Partidas —</div>
+    <div id="scoreList"></div>
+  </div>
+</div>
+
+<!-- ══ SCREEN: REWARDS ══ -->
+<div class="screen" id="screen-rewards">
+  <div class="page-header">
+    <div class="ornament">— Sala de Trofeos —</div>
+    <div class="page-title">🏅 Logros</div>
+    <div class="page-sub">Desbloquea todos los trofeos</div>
+  </div>
+  <div class="gold-divider"><span>✦</span></div>
+
+  <div class="rewards-container">
+    <div class="rewards-summary">
+      <div class="rewards-pct" id="rewardsPct">0%</div>
+      <div class="rewards-pct-lbl">Completado</div>
+      <div class="rewards-prog-bar">
+        <div class="rewards-prog-fill" id="rewardsProgFill" style="width:0%"></div>
+      </div>
+    </div>
+    <div class="rewards-grid" id="rewardsGrid"></div>
+  </div>
+</div>
+
+<!-- ══ SCREEN: SHOP ══ -->
+<div class="screen" id="screen-shop">
+  <div class="page-header">
+    <div class="ornament">— Bazar del Detective —</div>
+    <div class="page-title">🛒 Tienda</div>
+    <div class="page-sub">Gasta tus monedas con sabiduría</div>
+  </div>
+  <div class="gold-divider"><span>✦</span></div>
+  <div class="shop-container">
+    <div class="shop-wallet">
+      <div class="shop-wallet-icon">🪙</div>
+      <div>
+        <div class="shop-wallet-val" id="shopCoins">0</div>
+        <div class="shop-wallet-lbl">Monedas disponibles</div>
+      </div>
+    </div>
+    <div class="shop-sec-lbl">— Disfraces del Detective —</div>
+    <div class="shop-grid" id="shopSkins"></div>
+    <div class="shop-sec-lbl">— Poderes Especiales —</div>
+    <div class="shop-grid" id="shopPowers"></div>
+    <div class="shop-sec-lbl">— Decoraciones —</div>
+    <div class="shop-grid" id="shopDecos"></div>
+  </div>
+</div>
+
+<!-- ══ WIN OVERLAY ══ -->
+<div id="winOverlay">
+  <div class="win-content">
+    <div class="win-icon">🏆</div>
+    <div class="win-title">¡Caso Cerrado!</div>
+    <div class="win-sub">Excelente trabajo, detective</div>
+    <div class="win-score">+<span id="winPoints">0</span> puntos &nbsp;·&nbsp; <span id="winCoins">🪙 0</span> monedas</div>
+
+    <div class="new-reward-flash" id="newRewardFlash">
+      <div class="nrf-label">🏅 Nuevo Logro Desbloqueado</div>
+      <div class="nrf-name" id="newRewardName">—</div>
+    </div>
+
+    <div class="btn-win-row">
+      <button class="btn-win btn-win-primary" onclick="siguienteNivel()">Siguiente caso →</button>
+      <button class="btn-win btn-win-secondary" onclick="volverMenu()">← Menú</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ════════════════════════════════════════
+   AUDIO ENGINE — NOIR JAZZ + SFX
+════════════════════════════════════════ */
+const AC = new (window.AudioContext || window.webkitAudioContext)();
+let muted = false, musicOn = false, musicTimer = null;
+let masterBus, reverbBus, dryBus, wetBus;
+
+/* ── build a simple plate reverb ── */
+function buildReverb() {
+  const conv = AC.createConvolver();
+  const len  = AC.sampleRate * 2.2;
+  const buf  = AC.createBuffer(2, len, AC.sampleRate);
+  for (let c = 0; c < 2; c++) {
+    const d = buf.getChannelData(c);
+    for (let i = 0; i < len; i++)
+      d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.2);
+  }
+  conv.buffer = buf;
+  return conv;
+}
+
+function initBus() {
+  if (masterBus) return;
+  masterBus = AC.createGain(); masterBus.gain.value = 0.38;
+  reverbBus = buildReverb();
+  dryBus    = AC.createGain(); dryBus.gain.value = 0.7;
+  wetBus    = AC.createGain(); wetBus.gain.value = 0.3;
+  masterBus.connect(dryBus);    dryBus.connect(AC.destination);
+  masterBus.connect(reverbBus); reverbBus.connect(wetBus); wetBus.connect(AC.destination);
+}
+
+/* ══════════════════════════════════════════════════════
+   🎺  JAZZ NOIR — Study & Relax
+   Estilo: slow cool jazz, 75 BPM, atmosférico y cálido.
+   Piano Rhodes suave · Trompeta con sordina larga ·
+   Bajo ambulante lento · Escobillas suaves · Sin percusión agresiva
+   Progresión: Dm7 – Bm7b5 – E7b9 – Am7 – Gm7 – C7 – Fmaj7 – A7
+   (ii-V-I en Re menor, el corazón del jazz relajante)
+══════════════════════════════════════════════════════ */
+
+const PROG = [
+  { bass:73.42,  chord:[146.83,174.61,220.00,277.18,349.23] }, // Dm9
+  { bass:61.74,  chord:[123.47,146.83,185.00,220.00,293.66] }, // Bm7b5
+  { bass:82.41,  chord:[164.81,207.65,246.94,311.13,392.00] }, // E7b9
+  { bass:55.00,  chord:[110.00,138.59,164.81,220.00,277.18] }, // Am9
+  { bass:98.00,  chord:[196.00,233.08,293.66,349.23,440.00] }, // Gm9
+  { bass:65.41,  chord:[130.81,155.56,196.00,261.63,329.63] }, // C7
+  { bass:87.31,  chord:[174.61,220.00,261.63,329.63,415.30] }, // Fmaj7
+  { bass:82.41,  chord:[164.81,207.65,246.94,329.63,415.30] }, // A7alt
+];
+
+// Escala Dm natural para el bajo lento
+const WALK = [
+  73.42, 82.41, 87.31, 98.00, 110.00, 116.54,
+  130.81, 146.83, 164.81, 174.61, 196.00, 220.00
+];
+
+// Melodía de trompeta — lenta, suspirante, tipo Chet Baker
+const TRUMPET = [
+  220.00, 0, 0, 196.00, 0, 174.61, 0, 0,
+  196.00, 0, 220.00, 0, 0, 246.94, 0, 0,
+  261.63, 0, 0, 246.94, 220.00, 0, 0, 0,
+  196.00, 174.61, 0, 0, 196.00, 0, 0, 0,
+  220.00, 0, 0, 233.08, 0, 220.00, 196.00, 0,
+  174.61, 0, 0, 196.00, 0, 0, 220.00, 0,
+  246.94, 261.63, 0, 0, 246.94, 0, 220.00, 0,
+  196.00, 0, 174.61, 0, 0, 0, 0, 0,
+];
+
+// Melodía de piano Rhodes (contramelodía suave entre frases de trompeta)
+const PIANO_MEL = [
+  0, 0, 329.63, 0, 0, 293.66, 0, 311.13,
+  0, 0, 293.66, 0, 277.18, 0, 0, 261.63,
+  0, 277.18, 0, 0, 293.66, 0, 0, 311.13,
+  329.63, 0, 0, 293.66, 0, 261.63, 0, 0,
+];
+
+let slowBeat = 0, trpIdx = 0, pMelIdx = 0, walkPos = 0;
+
+/* ── Rhodes piano (cálido, electrónico suave) ── */
+function makeRhodes(freq, t, dur, gain) {
+  // Rhodes = sinusoidal base + ataque de marimba + decaimiento lento
+  const osc1 = AC.createOscillator();
+  const osc2 = AC.createOscillator(); // overtone
+  const env1 = AC.createGain();
+  const env2 = AC.createGain();
+  const mix  = AC.createGain();
+
+  osc1.type = 'sine'; osc1.frequency.value = freq;
+  osc2.type = 'triangle'; osc2.frequency.value = freq * 2.756; // Bell partial
+  osc2.detune.value = 4;
+
+  // Envelope: ataque rápido, decaimiento suave tipo Rhodes
+  env1.gain.setValueAtTime(0, t);
+  env1.gain.linearRampToValueAtTime(gain, t + 0.008);
+  env1.gain.exponentialRampToValueAtTime(gain * 0.55, t + 0.12);
+  env1.gain.exponentialRampToValueAtTime(0.001, t + dur);
+
+  env2.gain.setValueAtTime(0, t);
+  env2.gain.linearRampToValueAtTime(gain * 0.35, t + 0.006);
+  env2.gain.exponentialRampToValueAtTime(0.001, t + dur * 0.4);
+
+  mix.gain.value = 1;
+  osc1.connect(env1); env1.connect(mix);
+  osc2.connect(env2); env2.connect(mix);
+  mix.connect(masterBus);
+
+  osc1.start(t); osc1.stop(t + dur + 0.05);
+  osc2.start(t); osc2.stop(t + dur * 0.4 + 0.02);
+}
+
+/* ── Acordes de Rhodes suaves (voicing disperso) ── */
+function makeRhodesChord(chord, t) {
+  chord.slice(0, 4).forEach((freq, ci) => {
+    const delay = ci * 0.022; // arpegio muy suave
+    makeRhodes(freq, t + delay, 1.8, 0.055 - ci * 0.008);
+  });
+}
+
+/* ── Trompeta Chet Baker — larga, suspirada, con vibrato tardío ── */
+function makeTrumpet(freq, t, dur, gain) {
+  const osc  = AC.createOscillator();
+  const filt = AC.createBiquadFilter();
+  const mute = AC.createBiquadFilter(); // sordina bucket
+  const vib  = AC.createOscillator();
+  const vibG = AC.createGain();
+  const env  = AC.createGain();
+
+  osc.type = 'sawtooth';
+  osc.frequency.value = freq;
+
+  // Vibrato que entra lentamente (como Chet Baker)
+  vib.frequency.value = 4.8;
+  vibG.gain.setValueAtTime(0, t);
+  vibG.gain.linearRampToValueAtTime(0, t + dur * 0.5);
+  vibG.gain.linearRampToValueAtTime(5.5, t + dur * 0.75);
+  vibG.gain.linearRampToValueAtTime(6.5, t + dur);
+  vib.connect(vibG); vibG.connect(osc.frequency);
+
+  // Filtro sordina suave (cup mute)
+  filt.type = 'lowpass'; filt.frequency.value = 1800; filt.Q.value = 1.5;
+  mute.type = 'peaking'; mute.frequency.value = 900; mute.gain.value = 5; mute.Q.value = 1.8;
+
+  // Envelope largo y cálido
+  env.gain.setValueAtTime(0, t);
+  env.gain.linearRampToValueAtTime(gain, t + 0.08);
+  env.gain.setValueAtTime(gain * 0.92, t + dur * 0.7);
+  env.gain.exponentialRampToValueAtTime(0.001, t + dur + 0.1);
+
+  osc.connect(filt); filt.connect(mute); mute.connect(env); env.connect(masterBus);
+  vib.start(t); vib.stop(t + dur + 0.15);
+  osc.start(t); osc.stop(t + dur + 0.15);
+}
+
+/* ── Contrabajo lento (pizzicato suave) ── */
+function makeBass(freq, t) {
+  // Onda personalizada para cuerda pulsada
+  const real = new Float32Array([0, 0, 0.6, 0.3, 0.15, 0.07, 0.03]);
+  const imag = new Float32Array([0, 0.9, 0.4, 0.18, 0.09, 0.04, 0.02]);
+  const wave = AC.createPeriodicWave(real, imag, { disableNormalization: false });
+
+  const osc  = AC.createOscillator();
+  const filt = AC.createBiquadFilter();
+  const env  = AC.createGain();
+
+  osc.setPeriodicWave(wave);
+  osc.frequency.value = freq;
+
+  filt.type = 'lowpass'; filt.frequency.value = 260; filt.Q.value = 0.5;
+
+  env.gain.setValueAtTime(0, t);
+  env.gain.linearRampToValueAtTime(0.58, t + 0.018);
+  env.gain.exponentialRampToValueAtTime(0.14, t + 0.5);
+  env.gain.exponentialRampToValueAtTime(0.001, t + 1.1);
+
+  osc.connect(filt); filt.connect(env); env.connect(masterBus);
+  osc.start(t); osc.stop(t + 1.2);
+}
+
+/* ── Escobilla suave (ride brush) ── */
+function makeBrush(t, vol) {
+  const len = Math.floor(AC.sampleRate * 0.12);
+  const buf = AC.createBuffer(1, len, AC.sampleRate);
+  const d   = buf.getChannelData(0);
+  for (let i = 0; i < len; i++)
+    d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.2);
+
+  const src  = AC.createBufferSource();
+  const fH   = AC.createBiquadFilter(); fH.type = 'highpass';  fH.frequency.value = 5000;
+  const fL   = AC.createBiquadFilter(); fL.type = 'lowpass';   fL.frequency.value = 14000;
+  const env  = AC.createGain();
+
+  src.buffer = buf;
+  env.gain.setValueAtTime(vol, t);
+  env.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+  src.connect(fH); fH.connect(fL); fL.connect(env); env.connect(masterBus);
+  src.start(t);
+}
+
+/* ── Kick suave (bombo jazz muy suave) ── */
+function makeKick(t) {
+  const osc = AC.createOscillator();
+  const env = AC.createGain();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(90, t);
+  osc.frequency.exponentialRampToValueAtTime(40, t + 0.18);
+  env.gain.setValueAtTime(0.32, t);
+  env.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+  osc.connect(env); env.connect(masterBus);
+  osc.start(t); osc.stop(t + 0.30);
+}
+
+function playBeat() {
+  if (muted || !masterBus) return;
+  if (AC.state === 'suspended') AC.resume();
+
+  const t    = AC.currentTime;
+  const bar  = Math.floor(slowBeat / 4);
+  const beat = slowBeat % 4;
+  const prog = PROG[bar % PROG.length];
+
+  // ── Bajo: camina suavemente, una nota por tiempo ──
+  const bassNotes = [
+    prog.bass,
+    WALK[(WALK.indexOf(prog.bass) + 2) % WALK.length],
+    WALK[(WALK.indexOf(prog.bass) + 4) % WALK.length],
+    WALK[(WALK.indexOf(prog.bass) + 3) % WALK.length],
+  ];
+  makeBass(bassNotes[beat] || prog.bass, t);
+
+  // ── Acordes Rhodes en tiempo 1 (downbeat suave) ──
+  if (beat === 0) makeRhodesChord(prog.chord, t);
+
+  // ── Acorde Rhodes ligero en tiempo 3 ──
+  if (beat === 2) {
+    prog.chord.slice(1, 4).forEach((freq, ci) => {
+      makeRhodes(freq, t + ci * 0.018, 1.2, 0.038 - ci * 0.006);
+    });
+  }
+
+  // ── Escobilla: suave en 1&3, más suave en 2&4 ──
+  makeBrush(t, beat % 2 === 0 ? 0.042 : 0.026);
+
+  // Swing ghost note entre tiempos (el corazón del feel relajado)
+  makeBrush(t + 0.22, 0.016);
+
+  // ── Kick muy suave solo en tiempo 1 ──
+  if (beat === 0) makeKick(t);
+
+  // ── Trompeta: frasea cada 2 compases, tiempo 0 ──
+  if (beat === 0) {
+    const freq = TRUMPET[trpIdx % TRUMPET.length];
+    if (freq > 0) {
+      const durs = [1.4, 0.9, 1.8, 0.7, 1.2, 1.6, 0.8, 1.0];
+      const dur  = durs[trpIdx % durs.length];
+      makeTrumpet(freq, t + 0.12, dur, 0.11);
+    }
+    trpIdx++;
+  }
+
+  // ── Contramelodía de Rhodes (rellena los silencios de trompeta) ──
+  if (beat === 2) {
+    const pFreq = PIANO_MEL[pMelIdx % PIANO_MEL.length];
+    if (pFreq > 0) makeRhodes(pFreq, t + 0.06, 1.0, 0.072);
+    pMelIdx++;
+  }
+
+  slowBeat++;
+}
+
+function startMusic() {
+  if (musicOn) return;
+  initBus();
+  if (AC.state === 'suspended') AC.resume();
+  musicOn = true; slowBeat = 0; trpIdx = 0; pMelIdx = 0; walkPos = 0;
+  // 75 BPM → 800ms por tiempo (muy relajante)
+  musicTimer = setInterval(playBeat, 800);
+  document.getElementById('viz').classList.remove('paused');
+}
+
+function stopMusic() {
+  if (!musicOn) return;
+  clearInterval(musicTimer); musicOn = false;
+  document.getElementById('viz').classList.add('paused');
+}
+
+/* ── SFX helpers ── */
+function resumeAC() { if (AC.state === 'suspended') AC.resume(); }
+
+function playTone(freq, type='sine', dur=0.12, gain=0.22, delay=0) {
+  if (muted) return;
+  resumeAC();
+  const t = AC.currentTime + delay;
+  const osc = AC.createOscillator();
+  const env = AC.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, t);
+  env.gain.setValueAtTime(0, t);
+  env.gain.linearRampToValueAtTime(gain, t + 0.01);
+  env.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  osc.connect(env); env.connect(AC.destination);
+  osc.start(t); osc.stop(t + dur + 0.01);
+}
+
+function playNoise(dur=0.06, gain=0.08) {
+  if (muted) return;
+  resumeAC();
+  const buf = AC.createBuffer(1, AC.sampleRate * dur, AC.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  const src  = AC.createBufferSource();
+  const env  = AC.createGain();
+  const filt = AC.createBiquadFilter();
+  filt.type = 'bandpass'; filt.frequency.value = 800; filt.Q.value = 0.8;
+  src.buffer = buf;
+  env.gain.setValueAtTime(gain, AC.currentTime);
+  env.gain.exponentialRampToValueAtTime(0.001, AC.currentTime + dur);
+  src.connect(filt); filt.connect(env); env.connect(AC.destination);
+  src.start(); src.stop(AC.currentTime + dur);
+}
+
+const SFX = {
+  key:     () => { playTone(440,'square',0.07,0.11); playNoise(0.04,0.04); },
+  erase:   () => playTone(280,'sawtooth',0.09,0.1),
+  wrong:   () => { playTone(220,'sawtooth',0.18,0.18); setTimeout(()=>playTone(180,'sawtooth',0.18,0.18),90); },
+  correct: () => { [523,659,784,1047].forEach((f,i)=>playTone(f,'sine',0.18,0.2,i*0.09)); },
+  win:     () => { [523,659,784,1047,784,1047,1319].forEach((f,i)=>playTone(f,'sine',0.22,0.24,i*0.1)); },
+  unlock:  () => { playTone(880,'sine',0.15,0.28); setTimeout(()=>playTone(1100,'sine',0.2,0.28),160); },
+  tick:    () => playTone(660,'square',0.04,0.06),
+  reward:  () => { [784,988,1175,1568].forEach((f,i)=>playTone(f,'sine',0.25,0.28,i*0.12)); },
+  tab:     () => playTone(520,'sine',0.08,0.1),
+  combo:   () => { playTone(880,'sine',0.1,0.22); playTone(1100,'sine',0.1,0.22,0.08); }
+};
+
+function toggleMute() {
+  muted = !muted;
+  const btn = document.getElementById('muteBtn');
+  if (muted) { stopMusic(); btn.textContent = '🔇'; }
+  else        { startMusic(); btn.textContent = '🎵'; }
+}
+
+/* start music on first user interaction */
+document.addEventListener('click', function firstClick() {
+  if (!muted) startMusic();
+  document.removeEventListener('click', firstClick);
+});
+
+/* ════════════════════════════════════════
+   SHOP ITEMS
+════════════════════════════════════════ */
+const SHOP_SKINS = [
+  {id:'skin_sherlock', icon:'🕵️‍♂️🎩', name:'Sherlock',  desc:'Traje clásico con pipa',     price:80,  type:'skin'},
+  {id:'skin_noir',     icon:'🕵️‍♂️🌙', name:'Noir',      desc:'Detective de película negra', price:120, type:'skin'},
+  {id:'skin_cyber',    icon:'🕵️‍♂️💻', name:'Cyber',     desc:'Detective del futuro',        price:200, type:'skin'},
+  {id:'skin_cowboy',   icon:'🕵️🤠',   name:'Vaquero',   desc:'Del lejano oeste',            price:150, type:'skin'},
+];
+const SHOP_POWERS = [
+  {id:'pow_hint',   icon:'💡', name:'Pista Extra',    desc:'Revela una letra (×3 usos)',   price:60,  type:'power', uses:3},
+  {id:'pow_double', icon:'💰', name:'Monedas Dobles', desc:'Duplica monedas 1 nivel',      price:110, type:'power', uses:1},
+  {id:'pow_shield', icon:'🛡️', name:'Escudo',         desc:'Ignora 1 error sin romper combo', price:80, type:'power', uses:2},
+];
+const SHOP_DECOS = [
+  {id:'deco_smoke',   icon:'🌫️', name:'Humo Misterioso', desc:'Ambiente de humo noir',   price:50,  type:'deco'},
+  {id:'deco_magnify', icon:'🔎', name:'Lupa Dorada',      desc:'Lupa animada de fondo',  price:70,  type:'deco'},
+  {id:'deco_rain',    icon:'🌧️', name:'Lluvia Noir',      desc:'Lluvia dramática',        price:100, type:'deco'},
+];
+
+/* ════════════════════════════════════════
+   GAME DATA
+════════════════════════════════════════ */
+const NIVELES = [
+  [{palabra:"gato",emoji:"🐱"},{palabra:"sol",emoji:"☀️"},{palabra:"pez",emoji:"🐟"},{palabra:"flor",emoji:"🌸"},{palabra:"luna",emoji:"🌙"}],
+  [{palabra:"perro",emoji:"🐶"},{palabra:"coche",emoji:"🚗"},{palabra:"arbol",emoji:"🌳"},{palabra:"mesa",emoji:"🪑"},{palabra:"leon",emoji:"🦁"}],
+  [{palabra:"banana",emoji:"🍌"},{palabra:"escuela",emoji:"🏫"},{palabra:"familia",emoji:"👨‍👩‍👧"},{palabra:"avion",emoji:"✈️"},{palabra:"pajaro",emoji:"🐦"}],
+  [{palabra:"elefante",emoji:"🐘"},{palabra:"mariposa",emoji:"🦋"},{palabra:"montana",emoji:"⛰️"},{palabra:"biblioteca",emoji:"📚"},{palabra:"computadora",emoji:"💻"}]
+];
+
+const REWARDS_DEF = [
+  { id:'first',   icon:'🔍', name:'Primer Caso',     desc:'Resuelve tu primer caso',           check: s => s.totalCasos >= 1 },
+  { id:'speed5',  icon:'⚡', name:'Relámpago',        desc:'Responde en menos de 5 segundos',   check: s => s.fastAnswer },
+  { id:'combo3',  icon:'🔥', name:'En Racha',         desc:'Alcanza un combo ×3',               check: s => s.bestCombo >= 3 },
+  { id:'combo5',  icon:'💥', name:'Imparable',        desc:'Alcanza un combo ×5',               check: s => s.bestCombo >= 5 },
+  { id:'casos10', icon:'📁', name:'Veterano',         desc:'Resuelve 10 casos',                 check: s => s.totalCasos >= 10 },
+  { id:'casos25', icon:'🗂️', name:'Inspector',        desc:'Resuelve 25 casos',                 check: s => s.totalCasos >= 25 },
+  { id:'pts500',  icon:'🥈', name:'Investigador',     desc:'Acumula 500 puntos',               check: s => s.allTimeScore >= 500 },
+  { id:'pts2000', icon:'🥇', name:'Detective Élite',  desc:'Acumula 2000 puntos',              check: s => s.allTimeScore >= 2000 },
+  { id:'lvl4',    icon:'🏛️', name:'Maestro Detective',desc:'Desbloquea el caso 4',             check: s => s.nivelDesbloqueado >= 3 },
+  { id:'perfect', icon:'🌟', name:'Perfecto',         desc:'Completa un nivel sin errores',    check: s => s.perfectLevel },
+  { id:'night',   icon:'🌙', name:'Detective Nocturno',desc:'Juega después de las 10 PM',      check: s => new Date().getHours() >= 22 },
+  { id:'speed15', icon:'⏱️', name:'Contra el Tiempo', desc:'Resuelve con menos de 5s restantes', check: s => s.closeCall },
+];
+
+/* ════════════════════════════════════════
+   STATE
+════════════════════════════════════════ */
+let state = {
+  nivelDesbloqueado: 0,
+  nivelActual:       0,
+  palabraActual:     '',
+  respuesta:         '',
+  usadasNivel:       [],
+  progresoNivel:     0,
+  botonesUsados:     [],
+  // scoring
+  sessionScore:   0,
+  sessionCombo:   1,
+  sessionErrors:  0,
+  allTimeScore:   0,
+  bestCombo:      0,
+  totalCasos:     0,
+  // reward flags
+  fastAnswer:   false,
+  perfectLevel: false,
+  closeCall:    false,
+  // timer
+  timerSec:    30,
+  timerMax:    30,
+  timerInt:    null,
+  wordStartTime: 0,
+  // history
+  history:   [],
+  earnedRewards: new Set(),
+  // shop & coins
+  coins:        0,
+  ownedItems:   new Set(),
+  equippedSkin: '',
+  equippedDeco: '',
+  activePowers: {},
+  purchases:    0,
+  hintUsed:     false,
+};
+
+/* ════════════════════════════════════════
+   TABS
+════════════════════════════════════════ */
+function showTab(name) {
+  SFX.tab();
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('screen-'+name).classList.add('active');
+  if (document.getElementById('tab-'+name))
+    document.getElementById('tab-'+name).classList.add('active');
+
+  if (name === 'score')   renderScore();
+  if (name === 'rewards') renderRewards();
+  if (name === 'shop')    renderShop();
+  if (name === 'menu')    renderMenu();
+}
+
+/* ════════════════════════════════════════
+   MENU
+════════════════════════════════════════ */
+function renderMenu() {
+  let html = '';
+  for (let i = 0; i < 12; i++) {
+    const unlocked = i <= state.nivelDesbloqueado;
+    if (unlocked) {
+      html += `<div class="caso" onclick="iniciarNivel(${i%4})">
+        <div class="caso-num">${i+1}</div>
+        <div class="caso-lbl">Caso</div>
+        <div class="caso-stars">⭐⭐⭐</div>
+      </div>`;
+    } else {
+      html += `<div class="caso lock">
+        <div style="font-size:26px;opacity:0.5">🔒</div>
+        <div class="caso-lbl" style="font-size:8px;margin-top:4px">Bloqueado</div>
+      </div>`;
+    }
+  }
+  document.getElementById('niveles').innerHTML = html;
+  updateRibbonStats();
+}
+
+function updateRibbonStats() {
+  document.getElementById('ribbonTotal').textContent = state.allTimeScore;
+  document.getElementById('ribbonBest').textContent  = state.bestCombo + 'x';
+  document.getElementById('ribbonCoins').textContent = '🪙 ' + state.coins;
+  document.getElementById('ribbonCasos').textContent = state.totalCasos;
+  document.getElementById('navCoins').textContent    = '🪙 ' + state.coins;
+}
+
+function iniciarNivel(n) {
+  SFX.unlock();
+  startMusic();
+  state.nivelActual    = n;
+  state.usadasNivel    = [];
+  state.progresoNivel  = 0;
+  state.sessionScore   = 0;
+  state.sessionCombo   = 1;
+  state.sessionErrors  = 0;
+  state.perfectLevel   = true;
+  state.wordStartTime  = Date.now();
+  state.hintUsed       = false;
+
+  showScreen('game');
+  applyDetectiveSkin();
+  cargarPalabra();
+}
+
+function showScreen(name) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('screen-'+name).classList.add('active');
+  if (document.getElementById('tab-'+name))
+    document.getElementById('tab-'+name).classList.add('active');
+}
+
+/* Levels 1 & 2 (nivelActual 0,1) have no timer */
+function hasTimer() { return state.nivelActual >= 2; }
+
+function startTimer() {
+  clearInterval(state.timerInt);
+  const gameEl = document.getElementById('screen-game');
+
+  if (!hasTimer()) {
+    // No-timer mode: hide bar and chip, show ∞
+    gameEl.classList.add('no-timer');
+    document.getElementById('timerFill').style.width = '100%';
+    document.getElementById('timerVal').textContent  = '∞';
+    return;
+  }
+
+  gameEl.classList.remove('no-timer');
+  state.timerSec = state.timerMax;
+  updateTimerUI();
+  state.timerInt = setInterval(() => {
+    state.timerSec--;
+    updateTimerUI();
+    if (state.timerSec <= 5) SFX.tick();
+    if (state.timerSec <= 0) {
+      clearInterval(state.timerInt);
+      SFX.wrong();
+      state.sessionCombo = 1;
+      updateComboUI();
+      state.sessionErrors++;
+      state.perfectLevel = false;
+      state.progresoNivel++;
+      renderDots();
+      document.getElementById('resultado').textContent = '⏰ Tiempo agotado';
+      document.getElementById('resultado').className   = 'result-wrong';
+      setTimeout(cargarPalabra, 1200);
+    }
+  }, 1000);
+}
+
+function updateTimerUI() {
+  const pct = Math.max(0, state.timerSec / state.timerMax * 100);
+  const fill = document.getElementById('timerFill');
+  fill.style.width = pct + '%';
+  fill.className = 'timer-fill' + (state.timerSec <= 8 ? ' danger' : '');
+  document.getElementById('timerVal').textContent = state.timerSec;
+}
+
+function applyDetectiveSkin() {
+  const det = document.getElementById('detective');
+  if (!state.equippedSkin) { det.textContent = '🕵️‍♂️'; return; }
+  const s = SHOP_SKINS.find(x => x.id === state.equippedSkin);
+  if (s) det.textContent = s.icon;
+}
+
+function updateCoinUI() {
+  const c = state.coins;
+  document.getElementById('liveCoins').textContent = '🪙' + c;
+  document.getElementById('navCoins').textContent  = '🪙 ' + c;
+  if (document.getElementById('shopCoins'))
+    document.getElementById('shopCoins').textContent = c;
+}
+function cargarPalabra() {
+  if (state.progresoNivel >= 5) {
+    finalizarNivel(); return;
+  }
+
+  let idx;
+  do { idx = Math.floor(Math.random() * NIVELES[state.nivelActual].length); }
+  while (state.usadasNivel.includes(idx));
+  state.usadasNivel.push(idx);
+
+  const item = NIVELES[state.nivelActual][idx];
+  state.palabraActual = item.palabra;
+  state.wordStartTime = Date.now();
+
+  document.getElementById('emoji').innerText = item.emoji;
+  document.getElementById('game-title').innerText = 'Caso ' + (state.nivelActual+1);
+
+  const letras = state.palabraActual.split('').sort(()=>Math.random()-0.5);
+  document.getElementById('letras').innerHTML =
+    letras.map(l => `<button onclick="agregar('${l}',this)">${l}</button>`).join('');
+
+  state.respuesta     = '';
+  state.botonesUsados = [];
+  document.getElementById('respuesta').innerText = '';
+  document.getElementById('resultado').innerText  = '';
+  document.getElementById('resultado').className  = '';
+  updateComboUI();
+  renderDots();
+  startTimer();
+}
+
+/* ════════════════════════════════════════
+   LETTER ACTIONS
+════════════════════════════════════════ */
+function agregar(l, btn) {
+  SFX.key();
+  state.respuesta += l;
+  state.botonesUsados.push(btn);
+  btn.disabled = true;
+  document.getElementById('respuesta').innerText = state.respuesta.toUpperCase();
+}
+
+function quitarUltima() {
+  if (state.respuesta.length > 0) {
+    SFX.erase();
+    state.respuesta = state.respuesta.slice(0,-1);
+    const last = state.botonesUsados.pop();
+    if (last) last.disabled = false;
+    document.getElementById('respuesta').innerText = state.respuesta.toUpperCase();
+  }
+}
+
+function limpiarTodo() {
+  if (!state.respuesta.length) return;
+  SFX.erase();
+  state.respuesta = '';
+  state.botonesUsados.forEach(b => b.disabled = false);
+  state.botonesUsados = [];
+  document.getElementById('respuesta').innerText = '';
+}
+
+/* ════════════════════════════════════════
+   VERIFY
+════════════════════════════════════════ */
+function verificar() {
+  clearInterval(state.timerInt);
+  const res = document.getElementById('resultado');
+  const box = document.getElementById('respuesta');
+  const elapsed = (Date.now() - state.wordStartTime) / 1000;
+
+  if (state.respuesta === state.palabraActual) {
+    SFX.correct();
+
+    // scoring
+    let pts = 100;
+    if (elapsed < 5)  { pts += 80; state.fastAnswer = true; }
+    else if (elapsed < 10) pts += 40;
+    pts *= state.sessionCombo;
+
+    if (state.timerSec <= 5 && state.timerSec > 0 && hasTimer()) state.closeCall = true;
+
+    // coins: 1 coin per 10 pts, doubled if power active
+    let coinsGained = Math.max(1, Math.floor(pts / 10));
+    if ((state.activePowers['pow_double'] || 0) > 0) { coinsGained *= 2; state.activePowers['pow_double']--; }
+    state.coins += coinsGained;
+    updateCoinUI();
+
+    state.sessionScore  += pts;
+    state.allTimeScore  += pts;
+    state.totalCasos    += 1;
+    state.sessionCombo  = Math.min(state.sessionCombo + 1, 8);
+    if (state.sessionCombo > state.bestCombo) state.bestCombo = state.sessionCombo;
+
+    updateComboUI();
+    updateLiveScore();
+    spawnScorePopup(pts, coinsGained);
+
+    if (state.sessionCombo > 2) SFX.combo();
+
+    res.textContent = '✦ ¡Correcto! +' + pts + ' pts';
+    res.className   = 'result-correct';
+    state.progresoNivel++;
+    renderDots();
+    setTimeout(cargarPalabra, 1100);
+  } else {
+    SFX.wrong();
+    state.sessionCombo = 1;
+    state.sessionErrors++;
+    state.perfectLevel = false;
+    updateComboUI();
+
+    res.textContent = '✗ Inténtalo de nuevo';
+    res.className   = 'result-wrong';
+    box.classList.add('shake');
+    setTimeout(() => box.classList.remove('shake'), 400);
+    state.progresoNivel++;
+    renderDots();
+    setTimeout(cargarPalabra, 1300);
+  }
+}
+
+/* ════════════════════════════════════════
+   COMBO UI
+════════════════════════════════════════ */
+function updateComboUI() {
+  const chip = document.getElementById('comboChip');
+  document.getElementById('comboVal').textContent = '×' + state.sessionCombo;
+  chip.className = 'stat-chip' + (state.sessionCombo > 1 ? ' combo-active' : '');
+}
+
+function updateLiveScore() {
+  document.getElementById('liveScore').textContent = state.sessionScore;
+}
+
+function spawnScorePopup(pts, coins) {
+  const pop = document.createElement('div');
+  pop.className = 'score-popup';
+  pop.textContent = '+' + pts + (coins ? '  🪙+' + coins : '');
+  pop.style.left = (38 + Math.random()*24) + 'vw';
+  pop.style.top  = '40vh';
+  document.body.appendChild(pop);
+  setTimeout(() => pop.remove(), 1200);
+}
+
+/* ════════════════════════════════════════
+   DOTS / PROGRESS
+════════════════════════════════════════ */
+function renderDots() {
+  let html = '';
+  for (let i=0;i<5;i++)
+    html += `<div class="dot${i < state.progresoNivel ? ' filled':''}"></div>`;
+  document.getElementById('progressDots').innerHTML = html;
+  document.getElementById('progressFill').style.width = (state.progresoNivel/5*100)+'%';
+  document.getElementById('progresoBadge') && (document.getElementById('progresoBadge').textContent = state.progresoNivel+' / 5');
+}
+
+/* ════════════════════════════════════════
+   LEVEL COMPLETE
+════════════════════════════════════════ */
+function finalizarNivel() {
+  clearInterval(state.timerInt);
+  if (state.nivelDesbloqueado < 11) state.nivelDesbloqueado++;
+
+  // bonus coins for completing level
+  const bonusCoins = state.sessionErrors === 0 ? 40 : 15;
+  state.coins += bonusCoins;
+  updateCoinUI();
+
+  // history entry
+  state.history.unshift({
+    nivel: state.nivelActual+1,
+    score: state.sessionScore,
+    combo: state.bestCombo,
+    errors: state.sessionErrors,
+    date: new Date().toLocaleDateString('es-MX',{day:'2-digit',month:'short'})
+  });
+  if (state.history.length > 10) state.history.pop();
+
+  // check rewards
+  const newReward = checkRewards();
+
+  spawnParticles();
+  SFX.win();
+
+  document.getElementById('winPoints').textContent = state.sessionScore;
+  document.getElementById('winCoins').textContent  = '🪙 ' + bonusCoins + ' extra';
+
+  const flash = document.getElementById('newRewardFlash');
+  if (newReward) {
+    document.getElementById('newRewardName').textContent = newReward.icon + ' ' + newReward.name;
+    flash.classList.add('show');
+    setTimeout(()=>SFX.reward(), 600);
+  } else {
+    flash.classList.remove('show');
+  }
+
+  document.getElementById('winOverlay').style.display = 'flex';
+  updateRibbonStats();
+}
+
+/* ════════════════════════════════════════
+   REWARDS
+════════════════════════════════════════ */
+function checkRewards() {
+  let newest = null;
+  REWARDS_DEF.forEach(r => {
+    if (!state.earnedRewards.has(r.id) && r.check(state)) {
+      state.earnedRewards.add(r.id);
+      newest = r;
+    }
+  });
+  return newest;
+}
+
+function renderRewards() {
+  const earned = state.earnedRewards.size;
+  const total  = REWARDS_DEF.length;
+  const pct    = Math.round(earned/total*100);
+
+  document.getElementById('rewardsPct').textContent = pct + '%';
+  document.getElementById('rewardsProgFill').style.width = pct + '%';
+
+  let html = '';
+  REWARDS_DEF.forEach((r,i) => {
+    const e = state.earnedRewards.has(r.id);
+    html += `<div class="reward-card${e?' earned':''}" style="animation-delay:${i*0.05}s">
+      <span class="reward-icon">${r.icon}</span>
+      <div class="reward-name">${r.name}</div>
+      <div class="reward-desc">${r.desc}</div>
+      ${e ? '<div class="reward-badge">Obtenido</div>' : ''}
+    </div>`;
+  });
+  document.getElementById('rewardsGrid').innerHTML = html;
+}
+
+/* ════════════════════════════════════════
+   SCOREBOARD
+════════════════════════════════════════ */
+function renderScore() {
+  document.getElementById('bestScore').textContent  = state.allTimeScore;
+  document.getElementById('bestCombo').textContent  = '×' + state.bestCombo;
+  document.getElementById('totalCasos').textContent = state.totalCasos;
+
+  const list = document.getElementById('scoreList');
+  if (!state.history.length) {
+    list.innerHTML = '<div class="score-empty">— Aún no hay partidas registradas —</div>';
+    return;
+  }
+
+  const ranks = ['gold','silver','bronze'];
+  list.innerHTML = state.history.map((h,i) => `
+    <div class="score-row">
+      <div class="score-rank ${ranks[i]||''}">${i+1}</div>
+      <div class="score-info">
+        <div class="score-name">Caso ${h.nivel}</div>
+        <div class="score-meta">Combo ×${h.combo} · ${h.errors} error${h.errors!==1?'es':''} · ${h.date}</div>
+      </div>
+      <div class="score-pts">${h.score}</div>
+    </div>`).join('');
+}
+
+/* ════════════════════════════════════════
+   NAVIGATION
+════════════════════════════════════════ */
+function volverMenu() {
+  clearInterval(state.timerInt);
+  document.getElementById('winOverlay').style.display = 'none';
+  showTab('menu');
+}
+
+function siguienteNivel() {
+  document.getElementById('winOverlay').style.display = 'none';
+  iniciarNivel((state.nivelActual + 1) % 4);
+}
+
+/* ════════════════════════════════════════
+   PARTICLES
+════════════════════════════════════════ */
+function spawnParticles() {
+  const icons = ['⭐','✨','🔍','📜','🏅','🥇','💛','🌟'];
+  for (let i=0;i<22;i++) {
+    const p = document.createElement('div');
+    p.className = 'particle';
+    p.textContent = icons[Math.floor(Math.random()*icons.length)];
+    const angle = Math.random()*360;
+    const dist  = 80 + Math.random()*240;
+    p.style.setProperty('--tx', Math.cos(angle*Math.PI/180)*dist+'px');
+    p.style.setProperty('--ty', Math.sin(angle*Math.PI/180)*dist+'px');
+    p.style.left  = (38 + Math.random()*24)+'vw';
+    p.style.top   = (38 + Math.random()*24)+'vh';
+    p.style.animationDelay = Math.random()*0.35+'s';
+    p.style.fontSize = (14 + Math.random()*16)+'px';
+    document.body.appendChild(p);
+    setTimeout(()=>p.remove(), 1700);
+  }
+}
+
+/* ════════════════════════════════════════
+   SHOP
+════════════════════════════════════════ */
+function renderShop() {
+  if (document.getElementById('shopCoins'))
+    document.getElementById('shopCoins').textContent = state.coins;
+  document.getElementById('shopSkins').innerHTML  = buildShopSection(SHOP_SKINS);
+  document.getElementById('shopPowers').innerHTML = buildShopSection(SHOP_POWERS);
+  document.getElementById('shopDecos').innerHTML  = buildShopSection(SHOP_DECOS);
+}
+
+function buildShopSection(items) {
+  return items.map((item, i) => {
+    const owned    = state.ownedItems.has(item.id);
+    const hasUses  = (state.activePowers[item.id] || 0) > 0;
+    const canBuy   = state.coins >= item.price;
+    const isEquip  = state.equippedSkin === item.id || state.equippedDeco === item.id;
+
+    let btn = '';
+    if (item.type === 'power') {
+      // Poderes: SIEMPRE se pueden comprar más veces
+      const usosActuales = state.activePowers[item.id] || 0;
+      const usosLabel = usosActuales > 0
+        ? `<div class="shop-uses" style="color:rgba(240,184,74,.7)">⚡ ${usosActuales} usos listos</div>`
+        : `<div class="shop-uses">Sin usos — compra para activar</div>`;
+      btn = usosLabel + `<button class="btn-buy ${canBuy?'btn-buy-ok':'btn-buy-poor'}" onclick="buyItem('${item.id}')">${canBuy?'🪙 Comprar +'+item.uses+' usos ('+item.price+')':'🚫 Sin fondos ('+item.price+')'}</button>`;
+    } else {
+      if (owned) {
+        btn  = `<div class="btn-buy btn-buy-owned">✓ Obtenido</div>`;
+        btn += `<button class="btn-equip${isEquip?' equipped':''}" onclick="equipItem('${item.id}','${item.type}')">${isEquip?'✓ Equipado':'Equipar'}</button>`;
+      } else {
+        btn = `<button class="btn-buy ${canBuy?'btn-buy-ok':'btn-buy-poor'}" onclick="buyItem('${item.id}')">${canBuy?'🪙 Comprar ('+item.price+')':'🚫 Sin fondos ('+item.price+')'}</button>`;
+      }
+    }
+
+    return `<div class="shop-card${owned||hasUses?' owned':''}" style="animation-delay:${i*.06}s">
+      ${owned||hasUses?'<div class="owned-badge">Obtenido</div>':''}
+      <span class="shop-icon">${item.icon}</span>
+      <div class="shop-name">${item.name}</div>
+      <div class="shop-desc">${item.desc}</div>
+      <div class="shop-price">🪙 ${item.price}</div>
+      ${btn}
+    </div>`;
+  }).join('');
+}
+
+function buyItem(id) {
+  const all = [...SHOP_SKINS, ...SHOP_POWERS, ...SHOP_DECOS];
+  const item = all.find(x => x.id === id);
+  if (!item) return;
+  if (state.coins < item.price) { SFX.wrong(); showToast('🚫 No tienes suficientes monedas'); return; }
+  if (state.ownedItems.has(id) && item.type !== 'power') { showToast('Ya tienes este ítem'); return; }
+  state.coins -= item.price;
+  state.purchases++;
+  if (item.type === 'power') {
+    state.activePowers[id] = (state.activePowers[id] || 0) + item.uses;
+  } else {
+    state.ownedItems.add(id);
+  }
+  // play buy SFX
+  playTone(660,'sine',.12,.25); setTimeout(()=>playTone(880,'sine',.15,.25),130);
+  updateCoinUI(); updateRibbonStats(); renderShop();
+  showToast('🛒 ¡Comprado: ' + item.name + '!');
+}
+
+function equipItem(id, type) {
+  playTone(740,'sine',.1,.2);
+  if (type === 'skin') { state.equippedSkin = id; applyDetectiveSkin(); }
+  if (type === 'deco')   state.equippedDeco  = id;
+  renderShop();
+  showToast('✓ Equipado');
+}
+
+let toastTimer = null;
+function showToast(msg) {
+  if (toastTimer) { clearTimeout(toastTimer); const old = document.querySelector('.toast'); if (old) old.remove(); }
+  const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg;
+  document.body.appendChild(t);
+  toastTimer = setTimeout(() => { t.remove(); toastTimer = null; }, 2900);
+}
+
+
+/* ════════════════════════════════════════
+   GUÍA DE VOZ AUTOMÁTICA
+════════════════════════════════════════ */
+
+// Guiones del tutorial: texto narrado + elemento a resaltar + pantalla donde ocurre
+const GUIDE_SCRIPT = [
+  {
+    text: `¡Bienvenido a Detective de Letras! Soy tu guía. Te explicaré cómo jugar paso a paso. Presta atención.`,
+    highlight: null,
+    duration: 4200
+  },
+  {
+    text: `Esta es la pantalla principal. Aquí ves los casos disponibles. Cada cuadro es un nivel con palabras que deberás adivinar.`,
+    highlight: '#niveles',
+    duration: 4800
+  },
+  {
+    text: `En la parte superior puedes ver tus puntos totales, tu mejor racha, las monedas acumuladas y cuántos casos has resuelto.`,
+    highlight: '#ribbonStats',
+    duration: 5000
+  },
+  {
+    text: `Los casos bloqueados con candado se desbloquean cuando completas el nivel anterior. Empieza por el Caso 1.`,
+    highlight: '#niveles',
+    duration: 4500
+  },
+  {
+    text: `En la barra de navegación superior puedes ir al Marcador para ver tus estadísticas, a los Logros para ver tus recompensas, y a la Tienda para comprar mejoras.`,
+    highlight: '.nav-bar',
+    duration: 6000
+  },
+  {
+    text: `Cuando entres a un caso, verás un emoji grande. Ese emoji representa la palabra que debes descubrir. Analízalo bien.`,
+    highlight: null,
+    duration: 5000
+  },
+  {
+    text: `Debajo del emoji hay espacios en blanco, uno por cada letra de la palabra secreta. Toca las letras correctas para completarla.`,
+    highlight: null,
+    duration: 5000
+  },
+  {
+    text: `En la barra superior del juego hay un temporizador. Tienes treinta segundos por palabra. Cuando la barra se pone roja, ¡date prisa!`,
+    highlight: null,
+    duration: 5200
+  },
+  {
+    text: `El Combo multiplica tus puntos. Si respondes correctamente varias veces seguidas, el combo sube. Un error lo reinicia a uno.`,
+    highlight: null,
+    duration: 5000
+  },
+  {
+    text: `Cuando termines de escribir la palabra, presiona el botón verde Resolver. Si es correcta, ganarás puntos y monedas. ¡Sé rápido para conseguir más puntos!`,
+    highlight: null,
+    duration: 5500
+  },
+  {
+    text: `Con las monedas puedes comprar pistas en la tienda. Las pistas revelan una letra oculta cuando estés atascado. ¡Úsalas con sabiduría!`,
+    highlight: null,
+    duration: 5200
+  },
+  {
+    text: `¡Eso es todo! Ahora ya sabes cómo jugar. Haz clic en el Caso 1 para comenzar tu primera investigación. ¡Buena suerte, Detective!`,
+    highlight: '#niveles',
+    duration: 5500
+  }
+];
+
+let guideActive    = false;
+let guideIndex     = 0;
+let guideUtterance = null;
+let guideTimer     = null;
+let guideSpeechDone = false;
+
+// ── Splash ──────────────────────────────
+function startWithTutorial() {
+  hideSplash();
+  setTimeout(() => {
+    guideActive = true;
+    guideIndex  = 0;
+    playGuideStep();
+  }, 700);
+}
+
+function skipTutorial() {
+  hideSplash();
+}
+
+function hideSplash() {
+  const splash = document.getElementById('splashScreen');
+  splash.classList.add('hiding');
+  setTimeout(() => splash.style.display = 'none', 600);
+}
+
+// ── Narración paso a paso ─────────────
+function playGuideStep() {
+  if (!guideActive || guideIndex >= GUIDE_SCRIPT.length) {
+    endGuide();
+    return;
+  }
+
+  const step = GUIDE_SCRIPT[guideIndex];
+  showVoiceTooltip(step.text);
+
+  if (step.highlight) highlightElement(step.highlight);
+  else clearHighlight();
+
+  speakGuide(step.text, () => {
+    clearHighlight();
+    guideIndex++;
+    // pausa breve entre pasos
+    guideTimer = setTimeout(playGuideStep, 400);
+  });
+}
+
+function speakGuide(text, onEnd) {
+  if (!window.speechSynthesis) {
+    // fallback: solo mostrar texto con temporizador
+    guideTimer = setTimeout(onEnd, 4000);
+    return;
+  }
+  window.speechSynthesis.cancel();
+
+  const utter = new SpeechSynthesisUtterance(text);
+  utter.lang   = 'es-MX';
+  utter.rate   = 0.9;
+  utter.pitch  = 1.0;
+  utter.volume = 1.0;
+
+  // elegir voz en español
+  const voices  = window.speechSynthesis.getVoices();
+  const esVoice = voices.find(v => v.lang.startsWith('es-MX'))
+                || voices.find(v => v.lang.startsWith('es'))
+                || null;
+  if (esVoice) utter.voice = esVoice;
+
+  guideUtterance = utter;
+
+  utter.onend   = () => { guideUtterance = null; if (onEnd) onEnd(); };
+  utter.onerror = () => { guideUtterance = null; if (onEnd) onEnd(); };
+
+  window.speechSynthesis.speak(utter);
+}
+
+function skipCurrentVoice() {
+  if (window.speechSynthesis) window.speechSynthesis.cancel();
+  clearTimeout(guideTimer);
+  clearHighlight();
+  if (!guideActive) return;
+  guideIndex++;
+  guideTimer = setTimeout(playGuideStep, 200);
+}
+
+function endGuide() {
+  guideActive = false;
+  hideVoiceTooltip();
+  clearHighlight();
+  if (window.speechSynthesis) window.speechSynthesis.cancel();
+}
+
+// ── Tooltip de voz ───────────────────
+function showVoiceTooltip(text) {
+  const tt = document.getElementById('voiceTooltip');
+  document.getElementById('voiceTooltipText').textContent = text;
+  tt.classList.remove('paused');
+  tt.classList.add('visible');
+}
+
+function hideVoiceTooltip() {
+  document.getElementById('voiceTooltip').classList.remove('visible');
+}
+
+// ── Highlight ───────────────────────
+let _lastHighlighted = null;
+function highlightElement(selector) {
+  clearHighlight();
+  const el = document.querySelector(selector);
+  if (el) { el.classList.add('guide-highlight'); _lastHighlighted = el; }
+}
+function clearHighlight() {
+  if (_lastHighlighted) { _lastHighlighted.classList.remove('guide-highlight'); _lastHighlighted = null; }
+}
+
+// ── Cargar voces async ───────────────
+if (window.speechSynthesis) {
+  window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
+  window.speechSynthesis.getVoices();
+}
+
+/* ── init ── */
+renderMenu();
+</script>
+<!-- ══ SPLASH DE BIENVENIDA ══ -->
+<div id="splashScreen">
+  <div class="splash-content">
+    <div class="splash-icon">🕵️‍♂️</div>
+    <div class="splash-title">Detective<br>de Letras</div>
+    <div class="splash-sub">— Agencia de Investigaciones —</div>
+    <button class="splash-btn" id="splashBtn" onclick="startWithTutorial()">
+      <span class="splash-btn-icon">🎧</span>
+      <span>Comenzar con guía de voz</span>
+    </button>
+    <button class="splash-skip" onclick="skipTutorial()">Saltar introducción →</button>
+  </div>
+</div>
+
+<!-- ══ TOOLTIP DE VOZ ══ -->
+<div id="voiceTooltip">
+  <div class="vt-inner">
+    <div class="vt-wave">
+      <span></span><span></span><span></span><span></span><span></span>
+    </div>
+    <div class="vt-text" id="voiceTooltipText">…</div>
+    <button class="vt-skip" onclick="skipCurrentVoice()">Saltar ⏭</button>
+  </div>
+</div>
+
+</body>
+</html>

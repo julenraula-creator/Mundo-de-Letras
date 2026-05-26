@@ -1,0 +1,1674 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>¡Memorama Mágico! - Aprende Jugando</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Bubblegum+Sans&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --color-bg: #FFF8E7;
+    --color-bg-2: #FFE5B4;
+    --color-primary: #FF6B6B;
+    --color-secondary: #4ECDC4;
+    --color-accent: #FFD93D;
+    --color-purple: #A78BFA;
+    --color-green: #95E1A3;
+    --color-pink: #FFB6D9;
+    --color-dark: #2D3748;
+    --color-text: #4A5568;
+    --shadow-card: 0 6px 0 rgba(0,0,0,0.15), 0 10px 25px rgba(0,0,0,0.1);
+    --shadow-button: 0 6px 0 rgba(0,0,0,0.2);
+    --font-display: 'Bubblegum Sans', cursive;
+    --font-body: 'Fredoka', sans-serif;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: var(--font-body);
+    background:
+      radial-gradient(circle at 10% 20%, rgba(255, 182, 217, 0.4) 0%, transparent 40%),
+      radial-gradient(circle at 90% 80%, rgba(167, 139, 250, 0.3) 0%, transparent 40%),
+      radial-gradient(circle at 50% 50%, rgba(78, 205, 196, 0.2) 0%, transparent 50%),
+      linear-gradient(135deg, var(--color-bg) 0%, var(--color-bg-2) 100%);
+    min-height: 100vh;
+    color: var(--color-text);
+    overflow-x: hidden;
+    position: relative;
+  }
+
+  /* Decoraciones flotantes */
+  body::before, body::after {
+    content: '';
+    position: fixed;
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 0;
+  }
+  body::before {
+    width: 200px; height: 200px;
+    background: radial-gradient(circle, var(--color-accent), transparent);
+    top: -50px; left: -50px;
+    opacity: 0.4;
+    animation: float 8s ease-in-out infinite;
+  }
+  body::after {
+    width: 250px; height: 250px;
+    background: radial-gradient(circle, var(--color-pink), transparent);
+    bottom: -80px; right: -80px;
+    opacity: 0.4;
+    animation: float 10s ease-in-out infinite reverse;
+  }
+
+  @keyframes float {
+    0%, 100% { transform: translate(0, 0); }
+    50% { transform: translate(30px, -30px); }
+  }
+
+  .container {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 20px;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* PANTALLAS */
+  .screen { display: none; animation: fadeIn 0.5s ease; }
+  .screen.active { display: block; }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* TÍTULO PRINCIPAL */
+  .main-title {
+    text-align: center;
+    margin: 30px 0 20px;
+  }
+
+  .main-title h1 {
+    font-family: var(--font-display);
+    font-size: clamp(2.5rem, 6vw, 4.5rem);
+    color: var(--color-primary);
+    text-shadow:
+      3px 3px 0 var(--color-accent),
+      6px 6px 0 var(--color-secondary),
+      9px 9px 20px rgba(0,0,0,0.15);
+    letter-spacing: 2px;
+    line-height: 1;
+    transform: rotate(-2deg);
+    display: inline-block;
+  }
+
+  .main-title .emoji {
+    font-size: 0.8em;
+    display: inline-block;
+    animation: bounce 2s ease-in-out infinite;
+  }
+
+  @keyframes bounce {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-15px); }
+  }
+
+  .subtitle {
+    text-align: center;
+    font-size: 1.2rem;
+    color: var(--color-purple);
+    font-weight: 600;
+    margin-bottom: 30px;
+  }
+
+  /* TARJETAS DE MODO */
+  .mode-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 25px;
+    margin: 40px auto;
+    max-width: 900px;
+  }
+
+  .mode-card {
+    background: white;
+    border-radius: 25px;
+    padding: 30px 25px;
+    text-align: center;
+    cursor: pointer;
+    border: 4px solid transparent;
+    box-shadow: var(--shadow-card);
+    transition: all 0.3s ease;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .mode-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 6px;
+    background: linear-gradient(90deg, var(--color-primary), var(--color-accent), var(--color-secondary));
+  }
+
+  .mode-card:hover {
+    transform: translateY(-8px) rotate(-1deg);
+    border-color: var(--color-accent);
+  }
+
+  .mode-card .icon {
+    font-size: 4rem;
+    margin-bottom: 15px;
+    display: block;
+    animation: wiggle 3s ease-in-out infinite;
+  }
+
+  @keyframes wiggle {
+    0%, 100% { transform: rotate(0); }
+    25% { transform: rotate(-5deg); }
+    75% { transform: rotate(5deg); }
+  }
+
+  .mode-card h3 {
+    font-family: var(--font-display);
+    font-size: 1.8rem;
+    color: var(--color-primary);
+    margin-bottom: 10px;
+  }
+
+  .mode-card p {
+    color: var(--color-text);
+    font-size: 1rem;
+    line-height: 1.4;
+  }
+
+  /* CONFIGURACIÓN */
+  .config-panel {
+    background: white;
+    border-radius: 30px;
+    padding: 35px;
+    max-width: 600px;
+    margin: 30px auto;
+    box-shadow: var(--shadow-card);
+    border: 4px solid var(--color-accent);
+  }
+
+  .config-panel h2 {
+    font-family: var(--font-display);
+    color: var(--color-primary);
+    text-align: center;
+    font-size: 2rem;
+    margin-bottom: 25px;
+  }
+
+  .form-group {
+    margin-bottom: 25px;
+  }
+
+  .form-group label {
+    display: block;
+    font-weight: 600;
+    color: var(--color-purple);
+    margin-bottom: 10px;
+    font-size: 1.1rem;
+  }
+
+  .option-buttons {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .option-btn {
+    flex: 1;
+    min-width: 100px;
+    padding: 12px 20px;
+    border: 3px solid var(--color-secondary);
+    background: white;
+    border-radius: 15px;
+    font-family: var(--font-body);
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--color-text);
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .option-btn:hover {
+    background: var(--color-bg-2);
+  }
+
+  .option-btn.selected {
+    background: var(--color-secondary);
+    color: white;
+    transform: scale(1.05);
+    box-shadow: 0 4px 0 rgba(0,0,0,0.15);
+  }
+
+  /* ============================================
+     NUEVOS ESTILOS — Setup simplificado
+     ============================================ */
+  .big-label {
+    display: block;
+    font-family: var(--font-display);
+    font-size: 1.25rem !important;
+    color: var(--color-primary) !important;
+    margin-bottom: 14px !important;
+    text-align: center;
+    line-height: 1.2;
+  }
+
+  /* Categorías como tira horizontal de chips */
+  .cat-chips {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding: 4px 2px 8px;
+    scrollbar-width: thin;
+    -webkit-overflow-scrolling: touch;
+  }
+  .cat-chips::-webkit-scrollbar { height: 6px; }
+  .cat-chips::-webkit-scrollbar-thumb { background: rgba(45,212,191,.4); border-radius: 4px; }
+  .cat-chip {
+    background: white;
+    border: 2.5px solid var(--color-secondary);
+    border-radius: 14px;
+    padding: 8px 14px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+    font-family: var(--font-display);
+    font-size: 0.95rem;
+    color: var(--color-text);
+    transition: transform 0.15s, box-shadow 0.15s;
+    box-shadow: 0 3px 0 #C5E8DD;
+  }
+  .cat-chip:hover { transform: translateY(-1px); }
+  .cat-chip:active { transform: translateY(2px); box-shadow: 0 1px 0 #C5E8DD; }
+  .cat-chip .cat-em { font-size: 1.3rem; }
+  .cat-chip.selected {
+    background: var(--color-secondary);
+    color: white;
+    box-shadow: 0 3px 0 #1F9E83, 0 0 0 3px rgba(45,212,191,0.25);
+    transform: translateY(-1px);
+  }
+
+  /* Información de progreso */
+  .levels-info {
+    text-align: center;
+    color: var(--color-text);
+    opacity: 0.7;
+    font-size: 0.85rem;
+    font-weight: 700;
+    margin-bottom: 12px;
+  }
+  .levels-info b { color: var(--color-primary); opacity: 1; }
+
+  /* Grid de niveles */
+  .levels-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 10px;
+  }
+  .level-btn {
+    background: white;
+    border: 3px solid var(--color-secondary);
+    border-radius: 18px;
+    padding: 14px 6px 12px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    transition: transform 0.15s, box-shadow 0.15s;
+    box-shadow: 0 4px 0 #C5E8DD;
+    font-family: var(--font-body);
+    position: relative;
+    aspect-ratio: 1 / 1.05;
+    min-width: 0;
+  }
+  .level-btn:hover:not(.locked) {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 0 #C5E8DD;
+  }
+  .level-btn:active:not(.locked) {
+    transform: translateY(2px);
+    box-shadow: 0 2px 0 #C5E8DD;
+  }
+  .level-btn .lvl-num {
+    font-family: var(--font-display);
+    font-size: 1.8rem;
+    color: var(--color-primary);
+    line-height: 1;
+  }
+  .level-btn .lvl-label {
+    font-family: var(--font-display);
+    font-size: 0.78rem;
+    color: var(--color-text);
+    line-height: 1;
+    opacity: 0.7;
+  }
+  .level-btn .lvl-stars {
+    display: flex;
+    gap: 1px;
+    margin-top: 3px;
+    font-size: 0.85rem;
+    line-height: 1;
+    letter-spacing: -2px;
+  }
+  .level-btn .lvl-stars .s-off { filter: grayscale(1); opacity: 0.3; }
+  .level-btn .lvl-pairs {
+    font-size: 0.65rem;
+    color: var(--color-text);
+    opacity: 0.5;
+    font-weight: 700;
+    margin-top: 2px;
+  }
+  .level-btn.completed {
+    background: linear-gradient(160deg, #FEF3C7, #FDE68A);
+    border-color: #FBBF24;
+    box-shadow: 0 4px 0 #D97706;
+  }
+  .level-btn.completed .lvl-num { color: #78350F; }
+  .level-btn.completed .lvl-label { color: #92400E; }
+  .level-btn.completed .badge {
+    position: absolute;
+    top: 6px; right: 6px;
+    background: #10B981;
+    color: white;
+    width: 20px; height: 20px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.65rem;
+    font-weight: 900;
+    box-shadow: 0 2px 4px rgba(0,0,0,.2);
+  }
+  .level-btn.selected {
+    background: var(--color-secondary);
+    border-color: var(--color-secondary);
+    box-shadow: 0 4px 0 #1F9E83, 0 0 0 4px rgba(45,212,191,0.25);
+    transform: translateY(-2px);
+  }
+  .level-btn.selected .lvl-num,
+  .level-btn.selected .lvl-label { color: white; }
+  .level-btn.selected .lvl-pairs { color: white; opacity: 0.9; }
+  .level-btn.selected .badge { background: white; color: var(--color-secondary); }
+  .level-btn.locked {
+    background: #F3F4F6;
+    border-color: #D1D5DB;
+    box-shadow: 0 4px 0 #9CA3AF;
+    opacity: 0.7;
+    cursor: not-allowed;
+  }
+  .level-btn.locked .lvl-num,
+  .level-btn.locked .lvl-label { color: #9CA3AF; }
+  .level-btn.locked::after {
+    content: '🔒';
+    position: absolute;
+    top: 8px; right: 8px;
+    font-size: 1.1rem;
+  }
+
+  /* Estrellas ganadas en modal de victoria */
+  .win-stars {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    margin: 10px 0 15px;
+    font-size: 3rem;
+    line-height: 1;
+  }
+  .win-stars span {
+    display: inline-block;
+    transform: scale(0);
+    animation: starPop 0.5s cubic-bezier(.34,1.56,.64,1) forwards;
+  }
+  .win-stars span.off {
+    filter: grayscale(1);
+    opacity: 0.3;
+  }
+  @keyframes starPop {
+    0% { transform: scale(0) rotate(-180deg); }
+    70% { transform: scale(1.2) rotate(20deg); }
+    100% { transform: scale(1) rotate(0); }
+  }
+  #win-next-btn-slot { margin-bottom: 12px; }
+  #win-next-btn-slot:empty { display: none; }
+  #win-next-btn-slot .btn { width: 100%; }
+
+  .diff-btn {
+    background: white;
+    border: 3px solid var(--color-secondary);
+    border-radius: 18px;
+    padding: 14px 10px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    transition: transform 0.15s, box-shadow 0.15s;
+    box-shadow: 0 4px 0 #C5E8DD;
+    font-family: var(--font-body);
+  }
+  .diff-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 0 #C5E8DD;
+  }
+  .diff-btn:active {
+    transform: translateY(2px);
+    box-shadow: 0 2px 0 #C5E8DD;
+  }
+  .diff-btn .diff-stars {
+    font-size: 1.5rem;
+    line-height: 1;
+    letter-spacing: -2px;
+  }
+  .diff-btn .diff-name {
+    font-family: var(--font-display);
+    font-size: 1.15rem;
+    color: var(--color-text);
+    line-height: 1;
+  }
+  .diff-btn .diff-meta {
+    font-size: 0.78rem;
+    color: var(--color-text);
+    opacity: 0.6;
+    font-weight: 700;
+  }
+  .diff-btn.selected {
+    background: var(--color-secondary);
+    border-color: var(--color-secondary);
+    box-shadow: 0 4px 0 #1F9E83, 0 0 0 4px rgba(45,212,191,0.2);
+    transform: translateY(-2px);
+  }
+  .diff-btn.selected .diff-name,
+  .diff-btn.selected .diff-meta {
+    color: white;
+  }
+  .diff-btn.selected .diff-meta {
+    opacity: 0.9;
+  }
+
+  @media (max-width: 600px) {
+    .levels-grid { grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .level-btn { padding: 10px 4px 10px; }
+    .level-btn .lvl-num { font-size: 1.5rem; }
+    .level-btn .lvl-label { font-size: 0.7rem; }
+    .level-btn .lvl-pairs { font-size: 0.58rem; }
+    .diff-btn { padding: 12px 6px; }
+    .diff-btn .diff-name { font-size: 1rem; }
+    .big-label { font-size: 1.1rem !important; }
+    .cat-chip { font-size: 0.88rem; padding: 7px 12px; }
+  }
+
+  .player-inputs {
+    display: grid;
+    gap: 12px;
+  }
+
+  .player-input-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--color-bg);
+    padding: 10px 15px;
+    border-radius: 15px;
+    border: 2px solid var(--color-bg-2);
+  }
+
+  .player-color {
+    width: 35px; height: 35px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    border: 3px solid white;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+  }
+
+  .player-input-row input {
+    flex: 1;
+    border: none;
+    background: transparent;
+    font-family: var(--font-body);
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--color-text);
+    outline: none;
+    padding: 5px;
+  }
+
+  /* BOTONES PRINCIPALES */
+  .btn {
+    font-family: var(--font-display);
+    font-size: 1.3rem;
+    padding: 15px 35px;
+    border: none;
+    border-radius: 50px;
+    cursor: pointer;
+    color: white;
+    font-weight: 700;
+    letter-spacing: 1px;
+    box-shadow: var(--shadow-button);
+    transition: all 0.15s;
+    text-transform: uppercase;
+  }
+
+  .btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 0 rgba(0,0,0,0.2);
+  }
+
+  .btn:active {
+    transform: translateY(4px);
+    box-shadow: 0 2px 0 rgba(0,0,0,0.2);
+  }
+
+  .btn-primary {
+    background: linear-gradient(135deg, var(--color-primary), #FF8C8C);
+  }
+
+  .btn-secondary {
+    background: linear-gradient(135deg, var(--color-secondary), #6FE3DA);
+  }
+
+  .btn-accent {
+    background: linear-gradient(135deg, var(--color-accent), #FFE066);
+    color: var(--color-dark);
+  }
+
+  .btn-group {
+    display: flex;
+    gap: 15px;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-top: 25px;
+  }
+
+  /* TABLERO DE JUEGO */
+  .game-header {
+    background: white;
+    border-radius: 25px;
+    padding: 20px;
+    margin-bottom: 25px;
+    box-shadow: var(--shadow-card);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 15px;
+  }
+
+  .players-display {
+    display: flex;
+    gap: 15px;
+    flex-wrap: wrap;
+    flex: 1;
+  }
+
+  .player-card {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 18px;
+    background: var(--color-bg);
+    border-radius: 15px;
+    border: 3px solid transparent;
+    transition: all 0.3s;
+    min-width: 140px;
+  }
+
+  .player-card.active {
+    border-color: var(--color-accent);
+    background: linear-gradient(135deg, #FFF8E7, #FFE5B4);
+    transform: scale(1.08);
+    box-shadow: 0 6px 15px rgba(255, 217, 61, 0.4);
+  }
+
+  .player-card .player-dot {
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    border: 3px solid white;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+    flex-shrink: 0;
+  }
+
+  .player-card .player-info {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .player-card .player-name {
+    font-weight: 700;
+    color: var(--color-dark);
+    font-size: 0.95rem;
+  }
+
+  .player-card .player-score {
+    font-size: 0.85rem;
+    color: var(--color-text);
+  }
+
+  .game-stats {
+    display: flex;
+    gap: 15px;
+    align-items: center;
+  }
+
+  .stat-pill {
+    background: linear-gradient(135deg, var(--color-purple), var(--color-pink));
+    color: white;
+    padding: 10px 20px;
+    border-radius: 50px;
+    font-weight: 600;
+    font-size: 0.95rem;
+    box-shadow: 0 4px 0 rgba(0,0,0,0.15);
+  }
+
+  .btn-icon {
+    width: 50px; height: 50px;
+    border-radius: 50%;
+    border: none;
+    background: var(--color-primary);
+    color: white;
+    font-size: 1.3rem;
+    cursor: pointer;
+    box-shadow: 0 4px 0 rgba(0,0,0,0.2);
+    transition: all 0.15s;
+  }
+
+  .btn-icon:hover { transform: translateY(-2px); }
+  .btn-icon:active { transform: translateY(2px); box-shadow: 0 2px 0 rgba(0,0,0,0.2); }
+
+  /* TABLERO */
+  .board {
+    display: grid;
+    gap: 12px;
+    max-width: 800px;
+    margin: 0 auto;
+    padding: 20px;
+    background: rgba(255,255,255,0.5);
+    border-radius: 25px;
+    border: 3px dashed var(--color-secondary);
+  }
+
+  .board.size-easy { grid-template-columns: repeat(4, 1fr); }
+  .board.size-medium { grid-template-columns: repeat(5, 1fr); }
+  .board.size-hard { grid-template-columns: repeat(6, 1fr); }
+
+  /* CARTAS */
+  .card {
+    aspect-ratio: 1;
+    perspective: 1000px;
+    cursor: pointer;
+  }
+
+  .card-inner {
+    position: relative;
+    width: 100%; height: 100%;
+    transition: transform 0.6s;
+    transform-style: preserve-3d;
+  }
+
+  .card.flipped .card-inner,
+  .card.matched .card-inner {
+    transform: rotateY(180deg);
+  }
+
+  .card-face {
+    position: absolute;
+    width: 100%; height: 100%;
+    backface-visibility: hidden;
+    border-radius: 18px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 10px;
+    box-shadow: var(--shadow-card);
+    overflow: hidden;
+  }
+
+  .card-back {
+    background:
+      repeating-linear-gradient(45deg,
+        var(--color-primary) 0px,
+        var(--color-primary) 10px,
+        #FF8C8C 10px,
+        #FF8C8C 20px);
+    color: white;
+    font-family: var(--font-display);
+    font-size: clamp(1.5rem, 4vw, 2.5rem);
+  }
+
+  .card-back::after {
+    content: '?';
+    font-size: clamp(2rem, 5vw, 3.5rem);
+    text-shadow: 3px 3px 0 rgba(0,0,0,0.2);
+  }
+
+  .card-front {
+    background: white;
+    transform: rotateY(180deg);
+    border: 4px solid var(--color-accent);
+    text-align: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px;
+  }
+
+  .card-front .card-text {
+    font-family: var(--font-display);
+    font-size: clamp(0.95rem, 2.5vw, 1.5rem);
+    color: var(--color-primary);
+    line-height: 1.1;
+    text-transform: uppercase;
+    word-break: break-word;
+    hyphens: auto;
+  }
+
+  .card.matched .card-front {
+    background: linear-gradient(135deg, #FFF8E7, var(--color-green));
+    border-color: var(--color-green);
+    animation: matchPop 0.6s ease;
+  }
+
+  @keyframes matchPop {
+    0% { transform: rotateY(180deg) scale(1); }
+    50% { transform: rotateY(180deg) scale(1.15); }
+    100% { transform: rotateY(180deg) scale(1); }
+  }
+
+  .card.shake .card-inner {
+    animation: shake 0.5s ease;
+  }
+
+  @keyframes shake {
+    0%, 100% { transform: rotateY(180deg) translateX(0); }
+    25% { transform: rotateY(180deg) translateX(-8px); }
+    75% { transform: rotateY(180deg) translateX(8px); }
+  }
+
+  /* MODAL VICTORIA */
+  .modal {
+    display: none;
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    background: rgba(0,0,0,0.6);
+    z-index: 100;
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+  }
+
+  .modal.active { display: flex; animation: fadeIn 0.3s ease; }
+
+  .modal-content {
+    background: white;
+    border-radius: 30px;
+    padding: 40px;
+    max-width: 500px;
+    width: 100%;
+    text-align: center;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+    border: 6px solid var(--color-accent);
+    animation: popIn 0.5s ease;
+    max-height: 90vh;
+    overflow-y: auto;
+  }
+
+  @keyframes popIn {
+    0% { transform: scale(0.5) rotate(-10deg); opacity: 0; }
+    100% { transform: scale(1) rotate(0); opacity: 1; }
+  }
+
+  .modal h2 {
+    font-family: var(--font-display);
+    font-size: 2.5rem;
+    color: var(--color-primary);
+    margin-bottom: 15px;
+  }
+
+  .trophy {
+    font-size: 5rem;
+    margin: 10px 0;
+    display: inline-block;
+    animation: trophyBounce 1s ease infinite;
+  }
+
+  @keyframes trophyBounce {
+    0%, 100% { transform: translateY(0) rotate(0); }
+    50% { transform: translateY(-10px) rotate(5deg); }
+  }
+
+  .ranking {
+    margin: 25px 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .rank-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 18px;
+    background: var(--color-bg);
+    border-radius: 15px;
+    font-weight: 600;
+  }
+
+  .rank-row.first {
+    background: linear-gradient(135deg, var(--color-accent), #FFE066);
+    transform: scale(1.05);
+    box-shadow: 0 5px 15px rgba(255, 217, 61, 0.4);
+  }
+
+  .rank-position {
+    font-family: var(--font-display);
+    font-size: 1.5rem;
+    color: var(--color-primary);
+    min-width: 35px;
+  }
+
+  .rank-dot {
+    width: 24px; height: 24px;
+    border-radius: 50%;
+    border: 3px solid white;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+  }
+
+  .rank-name { flex: 1; text-align: left; }
+  .rank-score { font-weight: 700; color: var(--color-dark); }
+
+  /* FEEDBACK FLOTANTE */
+  .feedback {
+    position: fixed;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    font-family: var(--font-display);
+    font-size: 3rem;
+    color: white;
+    padding: 20px 50px;
+    border-radius: 30px;
+    pointer-events: none;
+    z-index: 50;
+    opacity: 0;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+  }
+
+  .feedback.show {
+    animation: feedbackPop 1.2s ease;
+  }
+
+  .feedback.success { background: linear-gradient(135deg, var(--color-green), #6FCF97); }
+  .feedback.error { background: linear-gradient(135deg, var(--color-primary), #FF8C8C); }
+
+  @keyframes feedbackPop {
+    0% { opacity: 0; transform: translate(-50%, -50%) scale(0.5); }
+    20% { opacity: 1; transform: translate(-50%, -50%) scale(1.1); }
+    80% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    100% { opacity: 0; transform: translate(-50%, -50%) scale(0.9); }
+  }
+
+  /* CONFETI */
+  .confetti {
+    position: fixed;
+    width: 10px; height: 10px;
+    top: -10px;
+    z-index: 99;
+    pointer-events: none;
+    animation: confettiFall 3s linear forwards;
+  }
+
+  @keyframes confettiFall {
+    to {
+      transform: translateY(100vh) rotate(720deg);
+      opacity: 0;
+    }
+  }
+
+  /* RESPONSIVE */
+  @media (max-width: 600px) {
+    .container { padding: 15px; }
+    .board { padding: 12px; gap: 8px; }
+    .board.size-hard { grid-template-columns: repeat(4, 1fr); }
+    .board.size-medium { grid-template-columns: repeat(4, 1fr); }
+    .game-header { flex-direction: column; }
+    .players-display { width: 100%; justify-content: center; }
+    .card-front .card-text { font-size: 0.85rem; }
+    .modal-content { padding: 25px; }
+    .modal h2 { font-size: 1.8rem; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+
+  <!-- ==================== PANTALLA INICIO ==================== -->
+  <div id="screen-home" class="screen active">
+    <div class="main-title">
+      <h1><span class="emoji">🎈</span> MEMORAMA<br>MÁGICO <span class="emoji">✨</span></h1>
+    </div>
+    <p class="subtitle">📚 Aprende a leer, escribir y hablar jugando 📚</p>
+
+    <div class="mode-cards">
+      <div class="mode-card" onclick="selectMode('solo')">
+        <span class="icon">🌟</span>
+        <h3>Modo Solitario</h3>
+        <p>Juega tú solo y practica a tu ritmo. ¡Ideal para aprender!</p>
+      </div>
+      <div class="mode-card" onclick="selectMode('multi')">
+        <span class="icon">🏆</span>
+        <h3>Modo Competitivo</h3>
+        <p>De 2 a 4 jugadores por turnos. ¡Gana quien encuentre más pares!</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== PANTALLA CONFIGURACIÓN ==================== -->
+  <div id="screen-config" class="screen">
+    <div class="main-title">
+      <h1>🎮 ¡A jugar!</h1>
+    </div>
+
+    <div class="config-panel">
+      <h2 id="config-title">Modo Solitario</h2>
+
+      <!-- Categoría como tira horizontal de chips -->
+      <div class="form-group">
+        <label class="big-label">📚 ¿Qué quieres aprender?</label>
+        <div class="cat-chips" id="category-buttons">
+          <button class="cat-chip selected" data-value="vocales"><span class="cat-em">🅰️</span><span>Vocales</span></button>
+          <button class="cat-chip" data-value="letras"><span class="cat-em">🔤</span><span>Letras</span></button>
+          <button class="cat-chip" data-value="silabas"><span class="cat-em">📝</span><span>Sílabas</span></button>
+          <button class="cat-chip" data-value="palabras"><span class="cat-em">📖</span><span>Palabras</span></button>
+          <button class="cat-chip" data-value="animales"><span class="cat-em">🦁</span><span>Animales</span></button>
+          <button class="cat-chip" data-value="frutas"><span class="cat-em">🍎</span><span>Frutas</span></button>
+          <button class="cat-chip" data-value="numeros"><span class="cat-em">🔢</span><span>Números</span></button>
+          <button class="cat-chip" data-value="colores"><span class="cat-em">🌈</span><span>Colores</span></button>
+        </div>
+      </div>
+
+      <!-- Niveles -->
+      <div class="form-group">
+        <label class="big-label">🎯 Elige tu nivel</label>
+        <div class="levels-info" id="levels-info">Llegas hasta el <b>Nivel 1</b> · ⭐ <span id="li-stars">0</span> estrellas</div>
+        <div class="levels-grid" id="levels-grid"></div>
+      </div>
+
+      <!-- Jugadores (sólo en modo competitivo) -->
+      <div class="form-group" id="players-group" style="display:none;">
+        <label class="big-label">👥 ¿Cuántos van a jugar?</label>
+        <div class="diff-grid" id="players-count-buttons">
+          <button class="diff-btn selected" data-value="2">
+            <span class="diff-stars">👤👤</span>
+            <span class="diff-name">2 jugadores</span>
+          </button>
+          <button class="diff-btn" data-value="3">
+            <span class="diff-stars">👤👤👤</span>
+            <span class="diff-name">3 jugadores</span>
+          </button>
+          <button class="diff-btn" data-value="4">
+            <span class="diff-stars">👤👤👤👤</span>
+            <span class="diff-name">4 jugadores</span>
+          </button>
+        </div>
+        <div class="player-inputs" id="player-inputs" style="margin-top:15px;"></div>
+      </div>
+
+      <div class="btn-group">
+        <button class="btn btn-secondary" onclick="showScreen('home')">⬅️ Volver</button>
+        <button class="btn btn-primary" onclick="startGame()">¡Comenzar! 🚀</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== PANTALLA JUEGO ==================== -->
+  <div id="screen-game" class="screen">
+    <div class="game-header">
+      <div class="players-display" id="players-display"></div>
+      <div class="game-stats">
+        <div class="stat-pill" id="stat-moves">🎯 Movimientos: 0</div>
+        <button class="btn-icon" onclick="confirmExit()" title="Salir">✖</button>
+      </div>
+    </div>
+
+    <div class="board" id="board"></div>
+
+    <div style="text-align:center; margin-top:20px; padding: 15px; background: rgba(255,255,255,0.7); border-radius: 20px;">
+      <p style="color: var(--color-purple); font-weight:600;">
+        💡 Pista: ¡Lee en voz alta cada palabra al voltear una carta!
+      </p>
+    </div>
+  </div>
+
+</div>
+
+<!-- ==================== MODAL VICTORIA ==================== -->
+<div class="modal" id="modal-win">
+  <div class="modal-content">
+    <span class="trophy">🏆</span>
+    <h2 id="win-title">¡Ganaste!</h2>
+    <div id="win-stars-container"></div>
+    <p id="win-subtitle" style="margin-bottom: 15px; color: var(--color-purple); font-weight:600;"></p>
+    <div class="ranking" id="ranking"></div>
+    <div id="win-next-btn-slot"></div>
+    <div class="btn-group">
+      <button class="btn btn-secondary" onclick="showScreen('home'); closeModal();">🏠 Inicio</button>
+      <button class="btn btn-primary" onclick="restartGame()">🔄 Repetir</button>
+    </div>
+  </div>
+</div>
+
+<div class="feedback" id="feedback"></div>
+
+<script>
+  // ============================================
+  // CONTENIDO EDUCATIVO POR CATEGORÍA
+  // ============================================
+  const CONTENT = {
+    vocales: [
+      { emoji: '🅰️', text: 'A', sound: 'a' },
+      { emoji: '🇪', text: 'E', sound: 'e' },
+      { emoji: '🇮', text: 'I', sound: 'i' },
+      { emoji: '🅾️', text: 'O', sound: 'o' },
+      { emoji: '🇺', text: 'U', sound: 'u' },
+      { emoji: '🍎', text: 'A de Árbol', sound: 'arbol' },
+      { emoji: '🐘', text: 'E de Elefante', sound: 'elefante' },
+      { emoji: '🌴', text: 'I de Iguana', sound: 'iguana' },
+      { emoji: '🐻', text: 'O de Oso', sound: 'oso' },
+      { emoji: '🍇', text: 'U de Uva', sound: 'uva' },
+      { emoji: '✈️', text: 'A de Avión', sound: 'avion' },
+      { emoji: '⭐', text: 'E de Estrella', sound: 'estrella' }
+    ],
+    letras: [
+      { emoji: '🐝', text: 'B - Abeja', sound: 'abeja' },
+      { emoji: '🏠', text: 'C - Casa', sound: 'casa' },
+      { emoji: '🦷', text: 'D - Diente', sound: 'diente' },
+      { emoji: '🌸', text: 'F - Flor', sound: 'flor' },
+      { emoji: '🐈', text: 'G - Gato', sound: 'gato' },
+      { emoji: '🐜', text: 'H - Hormiga', sound: 'hormiga' },
+      { emoji: '🦒', text: 'J - Jirafa', sound: 'jirafa' },
+      { emoji: '🌙', text: 'L - Luna', sound: 'luna' },
+      { emoji: '🐵', text: 'M - Mono', sound: 'mono' },
+      { emoji: '☁️', text: 'N - Nube', sound: 'nube' },
+      { emoji: '🐶', text: 'P - Perro', sound: 'perro' },
+      { emoji: '☀️', text: 'S - Sol', sound: 'sol' }
+    ],
+    silabas: [
+      { emoji: '🍞', text: 'PA - Pan', sound: 'pan' },
+      { emoji: '🐦', text: 'PI - Pío', sound: 'pio' },
+      { emoji: '🦷', text: 'MU - Muela', sound: 'muela' },
+      { emoji: '🪑', text: 'ME - Mesa', sound: 'mesa' },
+      { emoji: '🛁', text: 'TI - Tina', sound: 'tina' },
+      { emoji: '🍅', text: 'TO - Tomate', sound: 'tomate' },
+      { emoji: '🐄', text: 'VA - Vaca', sound: 'vaca' },
+      { emoji: '🍷', text: 'VI - Vino', sound: 'vino' },
+      { emoji: '🌹', text: 'RO - Rosa', sound: 'rosa' },
+      { emoji: '🐀', text: 'RA - Rata', sound: 'rata' },
+      { emoji: '🍋', text: 'LI - Limón', sound: 'limon' },
+      { emoji: '🐺', text: 'LO - Lobo', sound: 'lobo' }
+    ],
+    palabras: [
+      { emoji: '👩', text: 'MAMÁ', sound: 'mama' },
+      { emoji: '👨', text: 'PAPÁ', sound: 'papa' },
+      { emoji: '🏠', text: 'CASA', sound: 'casa' },
+      { emoji: '🏫', text: 'ESCUELA', sound: 'escuela' },
+      { emoji: '📚', text: 'LIBRO', sound: 'libro' },
+      { emoji: '✏️', text: 'LÁPIZ', sound: 'lapiz' },
+      { emoji: '🐕', text: 'PERRO', sound: 'perro' },
+      { emoji: '🐈', text: 'GATO', sound: 'gato' },
+      { emoji: '🌳', text: 'ÁRBOL', sound: 'arbol' },
+      { emoji: '🌊', text: 'AGUA', sound: 'agua' },
+      { emoji: '🔥', text: 'FUEGO', sound: 'fuego' },
+      { emoji: '🌟', text: 'ESTRELLA', sound: 'estrella' }
+    ],
+    animales: [
+      { emoji: '🐶', text: 'PERRO', sound: 'perro' },
+      { emoji: '🐱', text: 'GATO', sound: 'gato' },
+      { emoji: '🐮', text: 'VACA', sound: 'vaca' },
+      { emoji: '🐷', text: 'CERDO', sound: 'cerdo' },
+      { emoji: '🐴', text: 'CABALLO', sound: 'caballo' },
+      { emoji: '🐔', text: 'GALLINA', sound: 'gallina' },
+      { emoji: '🦁', text: 'LEÓN', sound: 'leon' },
+      { emoji: '🐘', text: 'ELEFANTE', sound: 'elefante' },
+      { emoji: '🐒', text: 'MONO', sound: 'mono' },
+      { emoji: '🦒', text: 'JIRAFA', sound: 'jirafa' },
+      { emoji: '🐧', text: 'PINGÜINO', sound: 'pinguino' },
+      { emoji: '🐰', text: 'CONEJO', sound: 'conejo' }
+    ],
+    frutas: [
+      { emoji: '🍎', text: 'MANZANA', sound: 'manzana' },
+      { emoji: '🍌', text: 'PLÁTANO', sound: 'platano' },
+      { emoji: '🍇', text: 'UVA', sound: 'uva' },
+      { emoji: '🍓', text: 'FRESA', sound: 'fresa' },
+      { emoji: '🍊', text: 'NARANJA', sound: 'naranja' },
+      { emoji: '🍉', text: 'SANDÍA', sound: 'sandia' },
+      { emoji: '🍍', text: 'PIÑA', sound: 'pina' },
+      { emoji: '🥑', text: 'AGUACATE', sound: 'aguacate' },
+      { emoji: '🥕', text: 'ZANAHORIA', sound: 'zanahoria' },
+      { emoji: '🍅', text: 'TOMATE', sound: 'tomate' },
+      { emoji: '🥦', text: 'BRÓCOLI', sound: 'brocoli' },
+      { emoji: '🌽', text: 'MAÍZ', sound: 'maiz' }
+    ],
+    numeros: [
+      { emoji: '1️⃣', text: 'UNO', sound: 'uno' },
+      { emoji: '2️⃣', text: 'DOS', sound: 'dos' },
+      { emoji: '3️⃣', text: 'TRES', sound: 'tres' },
+      { emoji: '4️⃣', text: 'CUATRO', sound: 'cuatro' },
+      { emoji: '5️⃣', text: 'CINCO', sound: 'cinco' },
+      { emoji: '6️⃣', text: 'SEIS', sound: 'seis' },
+      { emoji: '7️⃣', text: 'SIETE', sound: 'siete' },
+      { emoji: '8️⃣', text: 'OCHO', sound: 'ocho' },
+      { emoji: '9️⃣', text: 'NUEVE', sound: 'nueve' },
+      { emoji: '🔟', text: 'DIEZ', sound: 'diez' },
+      { emoji: '0️⃣', text: 'CERO', sound: 'cero' },
+      { emoji: '💯', text: 'CIEN', sound: 'cien' }
+    ],
+    colores: [
+      { emoji: '🔴', text: 'ROJO', sound: 'rojo' },
+      { emoji: '🔵', text: 'AZUL', sound: 'azul' },
+      { emoji: '🟢', text: 'VERDE', sound: 'verde' },
+      { emoji: '🟡', text: 'AMARILLO', sound: 'amarillo' },
+      { emoji: '🟠', text: 'NARANJA', sound: 'naranja' },
+      { emoji: '🟣', text: 'MORADO', sound: 'morado' },
+      { emoji: '⚫', text: 'NEGRO', sound: 'negro' },
+      { emoji: '⚪', text: 'BLANCO', sound: 'blanco' },
+      { emoji: '🟤', text: 'CAFÉ', sound: 'cafe' },
+      { emoji: '🩷', text: 'ROSA', sound: 'rosa' },
+      { emoji: '🩵', text: 'CELESTE', sound: 'celeste' },
+      { emoji: '💚', text: 'MENTA', sound: 'menta' }
+    ]
+  };
+
+  const PLAYER_COLORS = ['#FF6B6B', '#4ECDC4', '#FFD93D', '#A78BFA'];
+  // ============================================
+  // SISTEMA DE NIVELES (global, no por categoría)
+  // ============================================
+  const MAX_LEVELS_SHOWN = 10; // muestra hasta nivel 10 en el grid
+  const MAX_PAIRS = 12;
+
+  // Pares por nivel (cap a 12 porque cada categoría tiene 12 items)
+  function pairsForLevel(level) {
+    // Nivel 1: 6, Nivel 2: 8, Nivel 3: 10, Nivel 4: 12, luego se queda en 12
+    return Math.min(MAX_PAIRS, 4 + level * 2);
+  }
+  // Movimientos máximos para PASAR el nivel (desbloquear el siguiente)
+  // En niveles altos donde ya hay 12 pares, el umbral baja para que sea más difícil
+  function maxMovesForPass(level) {
+    const pairs = pairsForLevel(level);
+    // Margen generoso en niveles bajos, más estricto en altos
+    // N1: pares*3, N2: pares*2.8, N3: pares*2.6 ... mínimo pares*2 (eficiente)
+    const margin = Math.max(2.0, 3.2 - level * 0.2);
+    return Math.ceil(pairs * margin);
+  }
+  // Umbrales de estrellas (movimientos) para 1/2/3 estrellas
+  function starThresholds(level) {
+    const pairs = pairsForLevel(level);
+    return {
+      three: Math.ceil(pairs * 1.5),  // muy eficiente
+      two:   Math.ceil(pairs * 2.0),
+      one:   maxMovesForPass(level)    // umbral mínimo para pasar
+    };
+  }
+  function starsForMoves(level, moves) {
+    const t = starThresholds(level);
+    if (moves <= t.three) return 3;
+    if (moves <= t.two) return 2;
+    if (moves <= t.one) return 1;
+    return 0; // no pasó
+  }
+
+  // Persistencia de progreso
+  const PROGRESS_KEY = 'memorama-progress-v2';
+  function loadProgress() {
+    try {
+      const raw = localStorage.getItem(PROGRESS_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch (e) {}
+    return { maxLevel: 1, stars: {} }; // stars: { "1": 3, "2": 2, ... }
+  }
+  function saveProgress(p) {
+    try { localStorage.setItem(PROGRESS_KEY, JSON.stringify(p)); } catch (e) {}
+  }
+  function recordLevelResult(level, moves) {
+    const p = loadProgress();
+    const earned = starsForMoves(level, moves);
+    const prev = p.stars[level] || 0;
+    if (earned > prev) p.stars[level] = earned;
+    if (earned > 0) {
+      // Desbloquea el siguiente nivel
+      if (level + 1 > p.maxLevel) p.maxLevel = level + 1;
+    }
+    saveProgress(p);
+    return { earned, isNew: earned > prev, passed: earned > 0 };
+  }
+
+  // ============================================
+  // ESTADO DEL JUEGO
+  // ============================================
+  const state = {
+    mode: 'solo',
+    category: 'vocales',
+    level: 1,
+    playerCount: 1,
+    players: [],
+    currentPlayer: 0,
+    cards: [],
+    flipped: [],
+    matched: 0,
+    moves: 0,
+    locked: false,
+    totalPairs: 0
+  };
+
+  // ============================================
+  // NAVEGACIÓN
+  // ============================================
+  function showScreen(name) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById('screen-' + name).classList.add('active');
+  }
+
+  function selectMode(mode) {
+    state.mode = mode;
+    document.getElementById('config-title').textContent =
+      mode === 'solo' ? '🌟 Modo Solitario' : '🏆 Modo Competitivo';
+    document.getElementById('players-group').style.display = mode === 'multi' ? 'block' : 'none';
+    if (mode === 'multi') {
+      state.playerCount = 2;
+      updatePlayerInputs();
+    } else {
+      state.playerCount = 1;
+    }
+    renderLevels();
+    showScreen('config');
+  }
+
+  // ============================================
+  // RENDER DE NIVELES
+  // ============================================
+  function renderLevels() {
+    const grid = document.getElementById('levels-grid');
+    if (!grid) return;
+    const p = loadProgress();
+    grid.innerHTML = '';
+
+    // Asegurar que el nivel seleccionado sea válido (último desbloqueado o el 1)
+    if (state.level > p.maxLevel) state.level = p.maxLevel;
+    if (state.level < 1) state.level = 1;
+
+    // Info de progreso
+    const totalStars = Object.values(p.stars).reduce((a, b) => a + b, 0);
+    const li = document.getElementById('levels-info');
+    if (li) li.innerHTML = `Llegas hasta el <b>Nivel ${p.maxLevel}</b> · <span style="color:#F59E0B;">⭐</span> ${totalStars} estrellas`;
+
+    for (let lvl = 1; lvl <= MAX_LEVELS_SHOWN; lvl++) {
+      const btn = document.createElement('button');
+      const unlocked = lvl <= p.maxLevel;
+      const stars = p.stars[lvl] || 0;
+      const isCompleted = stars > 0;
+      const isSelected = lvl === state.level;
+      const pairs = pairsForLevel(lvl);
+
+      btn.className = 'level-btn';
+      if (!unlocked) btn.classList.add('locked');
+      else if (isSelected) btn.classList.add('selected');
+      else if (isCompleted) btn.classList.add('completed');
+
+      const starsHTML = [1,2,3].map(i => `<span class="${i<=stars?'s-on':'s-off'}">⭐</span>`).join('');
+      btn.innerHTML = `
+        ${isCompleted && !isSelected ? '<div class="badge">✓</div>' : ''}
+        <div class="lvl-num">${lvl}</div>
+        <div class="lvl-label">Nivel ${lvl}</div>
+        <div class="lvl-stars">${starsHTML}</div>
+        <div class="lvl-pairs">${pairs} parejas</div>
+      `;
+
+      if (unlocked) {
+        btn.addEventListener('click', () => {
+          state.level = lvl;
+          renderLevels();
+        });
+      }
+      grid.appendChild(btn);
+    }
+  }
+
+  // ============================================
+  // BOTONES DE OPCIONES
+  // ============================================
+  function setupOptionButtons(containerId, callback) {
+    const container = document.getElementById(containerId);
+    if (!container) return;
+    container.querySelectorAll('button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        container.querySelectorAll('button').forEach(b => b.classList.remove('selected'));
+        btn.classList.add('selected');
+        callback(btn.dataset.value);
+      });
+    });
+  }
+
+  setupOptionButtons('category-buttons', val => state.category = val);
+  setupOptionButtons('players-count-buttons', val => {
+    state.playerCount = parseInt(val);
+    updatePlayerInputs();
+  });
+
+  function updatePlayerInputs() {
+    const container = document.getElementById('player-inputs');
+    container.innerHTML = '';
+    for (let i = 0; i < state.playerCount; i++) {
+      const row = document.createElement('div');
+      row.className = 'player-input-row';
+      row.innerHTML = `
+        <div class="player-color" style="background:${PLAYER_COLORS[i]}"></div>
+        <input type="text" id="player-name-${i}" placeholder="Jugador ${i+1}" maxlength="15" value="Jugador ${i+1}">
+      `;
+      container.appendChild(row);
+    }
+  }
+
+  // ============================================
+  // INICIAR JUEGO
+  // ============================================
+  function startGame() {
+    // Crear jugadores
+    state.players = [];
+    if (state.mode === 'solo') {
+      state.players.push({ name: 'Tú', color: PLAYER_COLORS[0], score: 0 });
+    } else {
+      for (let i = 0; i < state.playerCount; i++) {
+        const nameInput = document.getElementById(`player-name-${i}`);
+        const name = (nameInput?.value.trim()) || `Jugador ${i+1}`;
+        state.players.push({ name, color: PLAYER_COLORS[i], score: 0 });
+      }
+    }
+    state.currentPlayer = 0;
+    state.moves = 0;
+    state.matched = 0;
+    state.flipped = [];
+    state.locked = false;
+
+    // Crear cartas
+    const pairs = pairsForLevel(state.level);
+    state.totalPairs = pairs;
+    const pool = [...CONTENT[state.category]];
+    const selected = shuffle(pool).slice(0, pairs);
+
+    state.cards = [];
+    selected.forEach((item, idx) => {
+      state.cards.push({ id: idx + '-a', pairId: idx, ...item });
+      state.cards.push({ id: idx + '-b', pairId: idx, ...item });
+    });
+    state.cards = shuffle(state.cards);
+
+    renderBoard();
+    renderPlayers();
+    updateStats();
+    showScreen('game');
+  }
+
+  function shuffle(arr) {
+    const a = [...arr];
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  // ============================================
+  // RENDER
+  // ============================================
+  function renderBoard() {
+    const board = document.getElementById('board');
+    // Tamaño basado en pares: 6→easy, 8→easy, 10→medium, 12→hard
+    const pairs = state.totalPairs;
+    const sizeClass = pairs <= 8 ? 'easy' : pairs <= 10 ? 'medium' : 'hard';
+    board.className = 'board size-' + sizeClass;
+    board.innerHTML = '';
+    state.cards.forEach((card, idx) => {
+      const el = document.createElement('div');
+      el.className = 'card';
+      el.dataset.index = idx;
+      el.innerHTML = `
+        <div class="card-inner">
+          <div class="card-face card-back"></div>
+          <div class="card-face card-front">
+            <div class="card-text">${card.text}</div>
+          </div>
+        </div>
+      `;
+      el.addEventListener('click', () => flipCard(idx));
+      board.appendChild(el);
+    });
+  }
+
+  function renderPlayers() {
+    const container = document.getElementById('players-display');
+    container.innerHTML = '';
+    state.players.forEach((p, i) => {
+      const card = document.createElement('div');
+      card.className = 'player-card' + (i === state.currentPlayer && state.mode === 'multi' ? ' active' : '');
+      card.innerHTML = `
+        <div class="player-dot" style="background:${p.color}"></div>
+        <div class="player-info">
+          <div class="player-name">${p.name}</div>
+          <div class="player-score">⭐ ${p.score} pares</div>
+        </div>
+      `;
+      container.appendChild(card);
+    });
+  }
+
+  function updateStats() {
+    document.getElementById('stat-moves').textContent = `🎯 Movimientos: ${state.moves}`;
+  }
+
+  // ============================================
+  // LÓGICA DE JUEGO
+  // ============================================
+  function flipCard(idx) {
+    if (state.locked) return;
+    const cardEl = document.querySelector(`.card[data-index="${idx}"]`);
+    if (cardEl.classList.contains('flipped') || cardEl.classList.contains('matched')) return;
+    if (state.flipped.length >= 2) return;
+
+    cardEl.classList.add('flipped');
+    state.flipped.push(idx);
+    speak(state.cards[idx].text);
+
+    if (state.flipped.length === 2) {
+      state.moves++;
+      updateStats();
+      state.locked = true;
+      const [a, b] = state.flipped;
+      if (state.cards[a].pairId === state.cards[b].pairId) {
+        // Acierto
+        setTimeout(() => {
+          document.querySelector(`.card[data-index="${a}"]`).classList.add('matched');
+          document.querySelector(`.card[data-index="${b}"]`).classList.add('matched');
+          state.matched++;
+          state.players[state.currentPlayer].score++;
+          renderPlayers();
+          showFeedback('¡Bien! ⭐', 'success');
+          state.flipped = [];
+          state.locked = false;
+          if (state.matched === state.totalPairs) {
+            setTimeout(endGame, 1000);
+          }
+        }, 600);
+      } else {
+        // Error
+        setTimeout(() => {
+          document.querySelector(`.card[data-index="${a}"]`).classList.add('shake');
+          document.querySelector(`.card[data-index="${b}"]`).classList.add('shake');
+        }, 400);
+        setTimeout(() => {
+          document.querySelector(`.card[data-index="${a}"]`).classList.remove('flipped', 'shake');
+          document.querySelector(`.card[data-index="${b}"]`).classList.remove('flipped', 'shake');
+          state.flipped = [];
+          state.locked = false;
+          // Cambiar turno en modo competitivo
+          if (state.mode === 'multi') {
+            state.currentPlayer = (state.currentPlayer + 1) % state.players.length;
+            renderPlayers();
+            showFeedback(`Turno de ${state.players[state.currentPlayer].name}`, 'error');
+          }
+        }, 1400);
+      }
+    }
+  }
+
+  // ============================================
+  // SÍNTESIS DE VOZ (para leer en voz alta)
+  // ============================================
+  function speak(text) {
+    if (!('speechSynthesis' in window)) return;
+    try {
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = 'es-ES';
+      utter.rate = 0.85;
+      utter.pitch = 1.2;
+      window.speechSynthesis.speak(utter);
+    } catch(e) { /* ignorar */ }
+  }
+
+  // ============================================
+  // FEEDBACK Y EFECTOS
+  // ============================================
+  function showFeedback(text, type) {
+    const fb = document.getElementById('feedback');
+    fb.textContent = text;
+    fb.className = 'feedback ' + type;
+    void fb.offsetWidth;
+    fb.classList.add('show');
+    setTimeout(() => fb.classList.remove('show'), 1200);
+  }
+
+  function launchConfetti() {
+    const colors = ['#FF6B6B', '#4ECDC4', '#FFD93D', '#A78BFA', '#95E1A3', '#FFB6D9'];
+    for (let i = 0; i < 80; i++) {
+      const c = document.createElement('div');
+      c.className = 'confetti';
+      c.style.left = Math.random() * 100 + 'vw';
+      c.style.background = colors[Math.floor(Math.random() * colors.length)];
+      c.style.animationDelay = Math.random() * 0.5 + 's';
+      c.style.animationDuration = (2 + Math.random() * 2) + 's';
+      c.style.transform = `rotate(${Math.random() * 360}deg)`;
+      if (Math.random() > 0.5) c.style.borderRadius = '50%';
+      document.body.appendChild(c);
+      setTimeout(() => c.remove(), 4000);
+    }
+  }
+
+  // ============================================
+  // FIN DE JUEGO
+  // ============================================
+  function endGame() {
+    launchConfetti();
+    const sorted = [...state.players].sort((a, b) => b.score - a.score);
+    const winner = sorted[0];
+
+    let title, subtitle, starsHTML = '', nextBtnHTML = '';
+
+    if (state.mode === 'solo') {
+      // Registrar resultado en progreso
+      const result = recordLevelResult(state.level, state.moves);
+      const t = starThresholds(state.level);
+
+      if (result.passed) {
+        title = result.earned === 3 ? '¡Perfecto! 🌟' : result.earned === 2 ? '¡Muy bien! 🎉' : '¡Lo lograste! ✨';
+        subtitle = `Terminaste el <b>Nivel ${state.level}</b> en ${state.moves} movimientos`;
+        // Mostrar estrellas grandes con animación
+        starsHTML = `<div class="win-stars">${[1,2,3].map(i=>`<span class="${i<=result.earned?'on':'off'}" style="animation-delay:${i*0.2}s;">⭐</span>`).join('')}</div>`;
+        if (result.isNew && state.level + 1 <= MAX_LEVELS_SHOWN) {
+          subtitle += `<br><span style="color:#10B981;font-weight:800;">🔓 ¡Desbloqueaste el Nivel ${state.level + 1}!</span>`;
+          nextBtnHTML = `<button class="btn btn-primary" onclick="playNextLevel()">▶️ Nivel ${state.level + 1}</button>`;
+        } else if (state.level + 1 <= MAX_LEVELS_SHOWN) {
+          // Ya estaba desbloqueado, igual ofrecer continuar
+          nextBtnHTML = `<button class="btn btn-primary" onclick="playNextLevel()">▶️ Nivel ${state.level + 1}</button>`;
+        }
+      } else {
+        title = '¡Casi! 💪';
+        subtitle = `Necesitas terminar en <b>${t.one}</b> movimientos o menos para desbloquear el siguiente nivel.<br>Hiciste ${state.moves} movimientos.`;
+        starsHTML = `<div class="win-stars">${[1,2,3].map(i=>`<span class="off">⭐</span>`).join('')}</div>`;
+      }
+    } else {
+      // Modo competitivo — sin sistema de niveles
+      const winners = sorted.filter(p => p.score === winner.score);
+      if (winners.length > 1) {
+        title = '¡Empate! 🤝';
+        subtitle = winners.map(w => w.name).join(', ') + ' empataron';
+      } else {
+        title = `¡Ganó ${winner.name}! 🏆`;
+        subtitle = `Con ${winner.score} pares encontrados`;
+      }
+    }
+
+    document.getElementById('win-title').textContent = title;
+    document.getElementById('win-subtitle').innerHTML = subtitle;
+
+    // Insertar estrellas antes del ranking si las hay
+    const starsContainer = document.getElementById('win-stars-container');
+    if (starsContainer) starsContainer.innerHTML = starsHTML;
+
+    const ranking = document.getElementById('ranking');
+    ranking.innerHTML = '';
+    if (state.mode === 'multi') {
+      sorted.forEach((p, i) => {
+        const medals = ['🥇', '🥈', '🥉', '🏅'];
+        const row = document.createElement('div');
+        row.className = 'rank-row' + (i === 0 ? ' first' : '');
+        row.innerHTML = `
+          <div class="rank-position">${medals[i] || (i+1)}</div>
+          <div class="rank-dot" style="background:${p.color}"></div>
+          <div class="rank-name">${p.name}</div>
+          <div class="rank-score">⭐ ${p.score} pares</div>
+        `;
+        ranking.appendChild(row);
+      });
+    }
+
+    // Botón de siguiente nivel (sólo en modo solo)
+    const nextSlot = document.getElementById('win-next-btn-slot');
+    if (nextSlot) nextSlot.innerHTML = nextBtnHTML;
+
+    document.getElementById('modal-win').classList.add('active');
+  }
+
+  function playNextLevel() {
+    closeModal();
+    state.level = state.level + 1;
+    startGame();
+  }
+
+  function closeModal() {
+    document.getElementById('modal-win').classList.remove('active');
+  }
+
+  function restartGame() {
+    closeModal();
+    startGame();
+  }
+
+  function confirmExit() {
+    if (confirm('¿Seguro que quieres salir del juego?')) {
+      showScreen('home');
+    }
+  }
+
+  // Inicializar
+  updatePlayerInputs();
+</script>
+
+</body>
+</html>

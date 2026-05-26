@@ -1,0 +1,5268 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>🌟 Cazador de Letras</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@700;900&display=swap');
+
+/* ===== RESET ===== */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100%; overflow: hidden; touch-action: none; }
+
+body {
+  font-family: 'Fredoka One', cursive;
+  background: #1a1a2e;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* ===== GAME CONTAINER ===== */
+#gameWrap {
+  position: relative;
+  width: min(100vw, 900px);
+  height: min(100vh, 580px);
+}
+
+#gameCanvas {
+  width: 100%;
+  height: 100%;
+  border-radius: 20px;
+  border: 4px solid rgba(255,255,255,0.5);
+  box-shadow: 0 0 60px rgba(0,150,255,0.4);
+  display: block;
+}
+
+/* ===== OVERLAY SYSTEM ===== */
+.panel {
+  position: absolute;
+  inset: 0;
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  padding: 20px;
+  z-index: 100;
+}
+.panel.hidden { display: none !important; }
+
+#menuPanel    { background: rgba(0,0,10,0.88); }
+#pausePanel   { background: rgba(0,0,10,0.80); }
+#gameOverPanel{ background: rgba(0,0,10,0.90); }
+#vsSetupPanel   { background: linear-gradient(160deg, rgba(20,5,40,0.97) 0%, rgba(40,5,15,0.98) 100%); overflow-y:auto; }
+#coopSetupPanel { background: linear-gradient(160deg, rgba(5,30,20,0.97) 0%, rgba(5,40,50,0.98) 100%); overflow-y:auto; }
+#vsWinPanel     { background: linear-gradient(160deg, rgba(20,5,40,0.98) 0%, rgba(40,5,15,0.99) 100%); }
+#coopWinPanel   { background: linear-gradient(160deg, rgba(5,30,20,0.98) 0%, rgba(5,40,50,0.99) 100%); }
+#collPanel    {
+  background: rgba(0,5,20,0.95);
+  align-items: flex-start;
+  overflow-y: auto;
+  padding: 16px;
+}
+
+/* ===== TYPOGRAPHY ===== */
+.big-title {
+  font-size: clamp(32px, 7vw, 66px);
+  color: #ffd600;
+  text-shadow: 3px 3px 0 #e65100, 5px 5px 18px rgba(0,0,0,0.5);
+  line-height: 1.1;
+  margin-bottom: 6px;
+}
+.sub-text {
+  font-family: 'Nunito', cursive;
+  font-size: clamp(14px, 2.8vw, 20px);
+  color: rgba(255,255,255,0.88);
+  margin: 8px 0 18px;
+  max-width: 420px;
+  line-height: 1.4;
+}
+
+/* ===== BUTTONS ===== */
+.btn {
+  font-family: 'Fredoka One', cursive;
+  font-size: clamp(16px, 3vw, 24px);
+  padding: 12px 36px;
+  margin: 6px;
+  border: none;
+  border-radius: 50px;
+  cursor: pointer;
+  box-shadow: 0 5px 0 rgba(0,0,0,0.3), 0 8px 20px rgba(0,0,0,0.25);
+  transition: transform 0.1s, box-shadow 0.1s;
+  letter-spacing: 0.5px;
+  -webkit-tap-highlight-color: transparent;
+}
+.btn:hover  { transform: translateY(-3px); }
+.btn:active { transform: translateY(2px); box-shadow: 0 2px 0 rgba(0,0,0,0.3); }
+.btn-green  { background: linear-gradient(to bottom, #66bb6a, #388e3c); color: #fff; }
+.btn-blue   { background: linear-gradient(to bottom, #42a5f5, #1565c0); color: #fff; }
+.btn-yellow { background: linear-gradient(to bottom, #ffee58, #f9a825); color: #4a3000; }
+.btn-red    { background: linear-gradient(to bottom, #ef5350, #b71c1c); color: #fff; }
+.btn-purple { background: linear-gradient(to bottom, #ab47bc, #6a1b9a); color: #fff; }
+.btn-row    { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+
+/* ===== DIFFICULTY CARDS ===== */
+.diff-cards { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 10px; }
+.diff-card {
+  width: 130px;
+  background: rgba(255,255,255,0.1);
+  border: 2px solid rgba(255,255,255,0.25);
+  border-radius: 18px;
+  padding: 14px 10px;
+  cursor: pointer;
+  transition: transform 0.15s, background 0.15s;
+}
+.diff-card:hover { transform: translateY(-5px); background: rgba(255,255,255,0.18); }
+.diff-card:active { transform: scale(0.95); }
+.diff-card .dc-icon { font-size: 36px; margin-bottom: 6px; }
+.diff-card .dc-name { font-size: 20px; color: #ffd600; }
+.diff-card .dc-sub  { font-family: 'Nunito', cursive; font-size: 13px; color: rgba(255,255,255,0.6); margin-top: 3px; }
+
+/* ===== HUD ELEMENTS (canvas overlay) ===== */
+#hud {
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  pointer-events: none;
+  z-index: 10;
+}
+#hudLeft, #hudRight { display: flex; align-items: center; gap: 8px; }
+.hpill {
+  background: rgba(0,0,0,0.45);
+  border: 2px solid rgba(255,255,255,0.3);
+  backdrop-filter: blur(4px);
+  padding: 4px 14px;
+  border-radius: 30px;
+  font-size: clamp(14px, 2.5vw, 20px);
+  color: #fff;
+  text-shadow: 1px 1px 4px rgba(0,0,0,0.6);
+  white-space: nowrap;
+}
+#hudButtons {
+  position: absolute;
+  top: 62px; right: 8px;
+  display: flex; align-items: center; gap: 4px;
+  pointer-events: all;
+  z-index: 20;
+  background: rgba(0,0,0,0.55);
+  border: 2px solid rgba(255,255,255,0.2);
+  border-radius: 50px;
+  padding: 4px 6px;
+  backdrop-filter: blur(6px);
+  box-shadow: 0 4px 14px rgba(0,0,0,0.35);
+}
+.ibtn {
+  width: 36px; height: 36px;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.1);
+  border: 2px solid rgba(255,255,255,0.2);
+  font-size: 17px;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer;
+  transition: transform 0.1s, background 0.15s;
+  -webkit-tap-highlight-color: transparent;
+}
+.ibtn:hover  { transform: scale(1.12); background: rgba(255,255,255,0.22); }
+.ibtn:active { transform: scale(0.9); }
+
+/* ===== WORD DISPLAY ===== */
+#wordBox {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(0,0,0,0.5);
+  border: 3px solid rgba(255,255,255,0.3);
+  backdrop-filter: blur(6px);
+  border-radius: 18px;
+  padding: 6px 24px 8px;
+  font-size: clamp(28px, 5.5vw, 52px);
+  letter-spacing: 8px;
+  color: #fff;
+  text-shadow: 2px 2px 0 rgba(0,0,0,0.4);
+  z-index: 15;
+  pointer-events: none;
+  white-space: nowrap;
+}
+#hintBox {
+  position: absolute;
+  top: 78px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(0,0,0,0.35);
+  border-radius: 30px;
+  padding: 3px 16px;
+  font-family: 'Nunito', cursive;
+  font-size: clamp(13px, 2vw, 17px);
+  color: rgba(255,255,255,0.85);
+  z-index: 15;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+/* ===== BOTTOM HUD ===== */
+#bottomHud {
+  position: absolute;
+  bottom: 76px;
+  left: 0; right: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding: 0 14px;
+  pointer-events: none;
+  z-index: 15;
+}
+.bar-wrap { width: 150px; }
+.bar-label {
+  font-size: 13px; color: #fff;
+  text-shadow: 1px 1px 3px rgba(0,0,0,0.7);
+  margin-bottom: 3px;
+}
+.bar-track {
+  height: 11px;
+  background: rgba(255,255,255,0.18);
+  border-radius: 8px;
+  border: 2px solid rgba(255,255,255,0.28);
+  overflow: hidden;
+}
+.bar-fill { height: 100%; border-radius: 8px; width: 0%; transition: width 0.3s ease; }
+#comboFill    { background: linear-gradient(90deg,#ffd600,#ff6d00); }
+#progressFill { background: linear-gradient(90deg,#69f0ae,#00e676); }
+
+/* ===== MOBILE CONTROLS ===== */
+#mobileCtrl {
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  height: 72px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 10px;
+  z-index: 20;
+}
+.mctrl-btn {
+  width: 110px; height: 58px;
+  background: rgba(255,255,255,0.2);
+  border: 3px solid rgba(255,255,255,0.4);
+  border-radius: 18px;
+  font-size: 32px;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.1s;
+}
+.mctrl-btn:active { background: rgba(255,255,255,0.45); }
+
+/* ===== FLOATING MESSAGES ===== */
+#floatMsg {
+  position: absolute;
+  top: 130px; left: 50%; transform: translateX(-50%);
+  font-size: clamp(22px, 4vw, 36px);
+  font-weight: bold;
+  color: #ffd600;
+  text-shadow: 0 0 20px #ff9800, 2px 2px 0 #c43c00;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 30;
+  white-space: nowrap;
+  transition: opacity 0.3s;
+}
+#logroToast {
+  position: absolute;
+  top: 110px; right: 12px;
+  background: linear-gradient(135deg,#ffd600,#ff8f00);
+  color: #3e1f00;
+  border-radius: 16px;
+  padding: 10px 14px;
+  font-size: 15px;
+  max-width: 200px;
+  box-shadow: 0 6px 20px rgba(0,0,0,0.3);
+  z-index: 40;
+  opacity: 0;
+  transform: translateX(20px);
+  transition: opacity 0.4s, transform 0.4s;
+  pointer-events: none;
+}
+
+/* ===== WORD CLEAR + LEVEL FLASH ===== */
+#wordFlash {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column;
+  justify-content: center; align-items: center;
+  pointer-events: none; z-index: 35;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+#wordFlash .wf-txt {
+  font-size: clamp(60px, 12vw, 100px);
+  color: #ffd600;
+  text-shadow: 4px 4px 0 #e65100, 0 0 30px rgba(255,150,0,0.6);
+}
+#lvlFlash {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column;
+  justify-content: center; align-items: center;
+  pointer-events: none; z-index: 36;
+  opacity: 0;
+  transition: opacity 0.2s;
+  background: radial-gradient(ellipse at center, rgba(255,210,0,0.35) 0%, transparent 70%);
+}
+#lvlFlash .lf-level { font-size: clamp(52px,10vw,88px); color:#ffd600; text-shadow:4px 4px 0 #e65100; }
+#lvlFlash .lf-avatar { font-size: 70px; margin: 6px 0; }
+#lvlFlash .lf-theme  { font-size: 20px; color: #fff; text-shadow: 1px 1px 4px #000; }
+#speedFlash {
+  position: absolute;
+  top: 40%; left: 50%; transform: translate(-50%,-50%);
+  font-size: clamp(28px,5vw,46px);
+  color: #ff6d00;
+  text-shadow: 2px 2px 0 #bf360c;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 34;
+  transition: opacity 0.3s;
+  white-space: nowrap;
+}
+
+/* ===== STAR PARTICLES ===== */
+.star {
+  position: absolute;
+  pointer-events: none;
+  z-index: 32;
+  font-size: 24px;
+  animation: starfly 0.9s ease-out forwards;
+}
+@keyframes starfly {
+  0%   { opacity: 1; transform: translateY(0) scale(1); }
+  100% { opacity: 0; transform: translateY(-80px) scale(0.3); }
+}
+
+/* ===== COLLECTION PANEL STYLES ===== */
+#collPanel {
+  justify-content: flex-start;
+}
+.coll-inner {
+  width: 100%; max-width: 760px;
+  margin: 0 auto;
+  display: flex; flex-direction: column; gap: 14px;
+  padding-bottom: 10px;
+}
+.coll-section {
+  background: rgba(255,255,255,0.07);
+  border: 2px solid rgba(255,255,255,0.13);
+  border-radius: 18px;
+  padding: 14px 16px;
+}
+.coll-section h3 {
+  font-size: 19px; color: #ffd600;
+  text-shadow: 1px 1px 5px rgba(0,0,0,0.5);
+  margin-bottom: 10px;
+}
+.badge-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+.badge {
+  font-size: 13px; padding: 7px 13px;
+  border-radius: 40px; border: 2px solid;
+  display: flex; align-items: center; gap: 5px;
+  cursor: default;
+}
+.badge.earned { background: rgba(255,214,0,0.18); border-color: #ffd600; color: #fff; }
+.badge.locked { background: rgba(0,0,0,0.3); border-color: rgba(255,255,255,0.15); color: rgba(255,255,255,0.35); }
+.badge.perk-on { background: rgba(64,196,255,0.22); border-color: #40c4ff; color: #e1f5fe; cursor: pointer; }
+.badge.perk-off { background: rgba(0,0,0,0.3); border-color: rgba(255,255,255,0.15); color: rgba(255,255,255,0.4); cursor: pointer; }
+.badge.perk-locked { background: rgba(0,0,0,0.3); border-color: rgba(255,255,255,0.1); color: rgba(255,255,255,0.25); }
+.badge small { display: block; font-family: 'Nunito', cursive; font-size: 11px; opacity: 0.75; }
+
+.skin-grid { display: flex; flex-wrap: wrap; gap: 10px; }
+.skin-card { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 64px; }
+.skin-emoji-box {
+  width: 54px; height: 54px; border-radius: 14px; border: 3px solid;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 30px; transition: transform 0.15s;
+}
+.skin-emoji-box:hover { transform: scale(1.1); }
+.skin-emoji-box.sk-active   { border-color: #69f0ae; background: rgba(105,240,174,0.2); box-shadow: 0 0 12px rgba(105,240,174,0.5); cursor: pointer; }
+.skin-emoji-box.sk-unlocked { border-color: #ffd600; background: rgba(255,214,0,0.15); cursor: pointer; }
+.skin-emoji-box.sk-locked   { border-color: rgba(255,255,255,0.15); background: rgba(0,0,0,0.3); filter: grayscale(1); opacity: 0.45; }
+.skin-label { font-family: 'Nunito', cursive; font-size: 10px; color: rgba(255,255,255,0.6); text-align: center; }
+
+.theme-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+.theme-card {
+  padding: 8px 14px; border-radius: 30px; border: 2px solid;
+  font-size: 14px; cursor: pointer;
+  transition: transform 0.12s;
+}
+.theme-card:hover { transform: scale(1.05); }
+.theme-card.th-active   { border-color: #69f0ae; background: rgba(105,240,174,0.2); color: #fff; box-shadow: 0 0 10px rgba(105,240,174,0.4); }
+.theme-card.th-unlocked { border-color: #ffd600; background: rgba(255,214,0,0.15); color: #fff; }
+.theme-card.th-locked   { border-color: rgba(255,255,255,0.15); background: rgba(0,0,0,0.3); color: rgba(255,255,255,0.35); cursor: default; }
+
+.recomp-log { font-family: 'Nunito', cursive; font-size: 14px; color: rgba(255,255,255,0.8); line-height: 1.9; max-height: 140px; overflow-y: auto; }
+
+/* ===== COLLPANEL TOP BAR ===== */
+#collTopBar {
+  width: 100%; max-width: 760px;
+  margin: 0 auto 10px;
+  display: flex; justify-content: space-between; align-items: center;
+}
+
+/* ══════════════════════════════════════════════
+   GAME OVER — CINEMATIC RESULTS SCREEN
+══════════════════════════════════════════════ */
+#gameOverPanel {
+  background: linear-gradient(160deg, rgba(8,4,30,0.98) 0%, rgba(3,15,45,0.98) 100%);
+  overflow: hidden;
+  padding: 0;
+  justify-content: flex-start;
+  align-items: stretch;
+}
+
+/* scrollable inner */
+#goScroll {
+  width: 100%; height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
+}
+#goInner {
+  width: 100%; max-width: 820px;
+  margin: 0 auto;
+  padding: 12px 14px 20px;
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+}
+
+/* ── Confetti ── */
+.confetti-piece {
+  position: absolute; width: 9px; height: 9px; border-radius: 2px;
+  pointer-events: none; z-index: 200;
+  animation: confetti-fall linear forwards;
+}
+@keyframes confetti-fall {
+  0%   { transform: translateY(-30px) rotate(0deg) scale(1); opacity: 1; }
+  80%  { opacity: 0.8; }
+  100% { transform: translateY(640px) rotate(800deg) scale(0.4); opacity: 0; }
+}
+
+/* ── Entrance keyframes ── */
+@keyframes slideDown  { from{opacity:0;transform:translateY(-40px)} to{opacity:1;transform:translateY(0)} }
+@keyframes slideUp    { from{opacity:0;transform:translateY(40px)}  to{opacity:1;transform:translateY(0)} }
+@keyframes popIn      { from{opacity:0;transform:scale(0.4) rotate(-8deg)} to{opacity:1;transform:scale(1) rotate(0deg)} }
+@keyframes countUp    { 0%{transform:scale(1)} 50%{transform:scale(1.35)} 100%{transform:scale(1)} }
+@keyframes badgePop   { from{opacity:0;transform:scale(0) translateY(12px)} to{opacity:1;transform:scale(1) translateY(0)} }
+@keyframes shimmer    {
+  0%   { background-position: -200% center; }
+  100% { background-position: 200% center; }
+}
+@keyframes pulse-glow {
+  0%,100% { box-shadow: 0 0 8px rgba(255,214,0,0.3); }
+  50%      { box-shadow: 0 0 22px rgba(255,214,0,0.7); }
+}
+
+/* ── HEADER ── */
+#goHeader {
+  text-align: center; width: 100%;
+  opacity: 0; animation: slideDown 0.6s cubic-bezier(0.22,1,0.36,1) 0.1s forwards;
+}
+#goTitle {
+  font-size: clamp(36px, 7vw, 66px);
+  background: linear-gradient(135deg, #ffd600 0%, #ff9800 50%, #ffd600 100%);
+  background-size: 200% auto;
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  background-clip: text;
+  animation: shimmer 2.5s linear infinite 0.8s;
+  line-height: 1; filter: drop-shadow(0 0 12px rgba(255,180,0,0.6));
+}
+#goEmoji { font-size: clamp(36px,6vw,56px); display: block; margin-bottom: 2px; }
+#goSubtitle {
+  font-family: 'Nunito', cursive;
+  font-size: clamp(12px, 2vw, 15px);
+  color: rgba(255,255,255,0.45);
+  margin-top: 3px; letter-spacing: 1px; text-transform: uppercase;
+}
+
+/* ── STAT CARDS ── */
+#goCards {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px; width: 100%;
+  opacity: 0; animation: slideDown 0.55s cubic-bezier(0.22,1,0.36,1) 0.35s forwards;
+}
+@media (max-width:480px) { #goCards { grid-template-columns: repeat(2,1fr); } }
+.go-card {
+  display: flex; flex-direction: column; align-items: center;
+  border-radius: 16px; padding: 10px 8px 8px;
+  position: relative; overflow: hidden;
+  border: 2px solid rgba(255,255,255,0.12);
+  background: rgba(255,255,255,0.06);
+}
+.go-card::after {
+  content:''; position:absolute; top:0; left:0; right:0; height:40%;
+  background: linear-gradient(to bottom, rgba(255,255,255,0.08), transparent);
+  pointer-events:none; border-radius:14px 14px 0 0;
+}
+.go-card .gc-icon  { font-size: clamp(22px,3.5vw,30px); line-height:1; }
+.go-card .gc-value {
+  font-size: clamp(22px,4vw,34px);
+  color: #fff; line-height: 1.1; margin: 2px 0;
+  text-shadow: 0 0 18px rgba(255,255,255,0.4);
+}
+.go-card .gc-label { font-family:'Nunito',cursive; font-size:clamp(10px,1.5vw,12px); color:rgba(255,255,255,0.48); }
+.go-card.gold   { border-color:rgba(255,214,0,0.45);  background:rgba(255,214,0,0.1);   animation:pulse-glow 2.5s ease-in-out 1.5s infinite; }
+.go-card.blue   { border-color:rgba(66,165,245,0.45); background:rgba(66,165,245,0.08); }
+.go-card.green  { border-color:rgba(105,240,174,0.45);background:rgba(105,240,174,0.08); }
+.go-card.purple { border-color:rgba(206,147,216,0.45);background:rgba(206,147,216,0.08); }
+.go-card.red    { border-color:rgba(239,83,80,0.45);  background:rgba(239,83,80,0.08); }
+
+/* ── SECTION WRAPPER (shared) ── */
+.go-section {
+  width: 100%;
+  background: rgba(255,255,255,0.04);
+  border: 1.5px solid rgba(255,255,255,0.1);
+  border-radius: 18px;
+  padding: 11px 14px 12px;
+  opacity: 0;
+}
+.go-section.in { animation: slideUp 0.5s cubic-bezier(0.22,1,0.36,1) forwards; }
+.go-section-title {
+  font-size: clamp(12px,2.2vw,15px);
+  letter-spacing: 2px; text-transform: uppercase;
+  margin-bottom: 8px; text-align: center;
+}
+
+/* ── LOGROS GRID ── */
+#goLogroGrid {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 6px;
+}
+.go-logro {
+  display: flex; align-items: center; gap: 5px;
+  padding: 5px 11px; border-radius: 40px; border: 2px solid;
+  font-size: clamp(11px,2vw,13px);
+  opacity: 0; transform: scale(0) translateY(10px);
+}
+.go-logro.pop { animation: badgePop 0.45s cubic-bezier(0.34,1.56,0.64,1) forwards; }
+.go-logro.earned {
+  background: rgba(255,214,0,0.16); border-color:#ffd600; color:#fff;
+  box-shadow: 0 0 10px rgba(255,214,0,0.2);
+}
+.go-logro.locked {
+  background: rgba(0,0,0,0.22); border-color:rgba(255,255,255,0.1);
+  color: rgba(255,255,255,0.25);
+}
+
+/* ── PERKS GRID ── */
+#goPerkGrid { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.go-perk {
+  display: flex; align-items: center; gap: 5px;
+  padding: 5px 11px; border-radius: 40px; border: 2px solid;
+  font-size: clamp(11px,2vw,13px);
+}
+.go-perk.on  { background:rgba(64,196,255,0.15); border-color:#40c4ff; color:#e1f5fe; }
+.go-perk.off { background:rgba(0,0,0,0.2); border-color:rgba(255,255,255,0.1); color:rgba(255,255,255,0.25); }
+
+/* ── RECOMPENSAS CAROUSEL ── */
+#goRecompTrack {
+  display: flex; gap: 7px; flex-wrap: wrap; justify-content: center;
+}
+.go-recomp-chip {
+  font-family: 'Nunito', cursive; font-size: clamp(11px,1.8vw,13px);
+  background: rgba(105,240,174,0.1); border: 1.5px solid rgba(105,240,174,0.28);
+  border-radius: 30px; padding: 4px 11px; color: rgba(255,255,255,0.75);
+  opacity: 0; animation: badgePop 0.4s ease forwards;
+}
+
+/* ── SKIN UNLOCKED ── */
+#goSkinBox {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  opacity: 0; animation: popIn 0.65s cubic-bezier(0.34,1.56,0.64,1) forwards;
+}
+.su-glow { font-size: clamp(44px,8vw,68px); filter: drop-shadow(0 0 18px rgba(255,214,0,0.8)); }
+.su-txt {
+  font-family: 'Nunito', cursive; font-size: 13px; color: #ffd600;
+  text-shadow: 0 0 10px rgba(255,214,0,0.5);
+}
+
+/* ── BUTTONS ── */
+#goBtnRow {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 8px;
+  opacity: 0;
+}
+/* ── Counter pop ── */
+@keyframes counter-pop {
+  0%  { transform: scale(1); }
+  40% { transform: scale(1.28); color: #ffd600; }
+  100%{ transform: scale(1); }
+}
+.counter-pop { animation: counter-pop 0.4s ease; }
+/* ===== GAME OVER PANEL ===== */
+#gameOverPanel {
+  background: radial-gradient(ellipse at center, rgba(10,5,40,0.97) 0%, rgba(0,0,20,0.99) 100%);
+}
+#goContent {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  text-align: center;
+  animation: goEnter 0.7s cubic-bezier(0.22,1,0.36,1) forwards;
+}
+@keyframes goEnter {
+  from { opacity:0; transform: scale(0.5) rotate(-6deg); }
+  to   { opacity:1; transform: scale(1) rotate(0deg); }
+}
+#goTitleText {
+  font-family: 'Fredoka One', cursive;
+  font-size: clamp(34px, 8vw, 66px);
+  background: linear-gradient(135deg, #ff6b6b, #ffd600, #ff6b6b);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  animation: goTitleSlide 0.6s cubic-bezier(0.22,1,0.36,1) 0.3s both,
+             goShimmer 2s linear 1s infinite;
+  filter: drop-shadow(0 2px 8px rgba(255,100,0,0.4));
+  line-height: 1.15;
+}
+@keyframes goTitleSlide {
+  from { opacity:0; transform: translateY(20px); }
+  to   { opacity:1; transform: translateY(0); }
+}
+@keyframes goShimmer {
+  0%   { background-position: 0% center; }
+  100% { background-position: 200% center; }
+}
+#btnReplay {
+  font-size: clamp(18px, 3.5vw, 28px) !important;
+  padding: 14px 52px !important;
+  animation: goBtnPop 0.65s cubic-bezier(0.34,1.56,0.64,1) 0.6s both;
+  box-shadow: 0 6px 0 rgba(0,0,0,0.35), 0 0 30px rgba(102,187,106,0.4);
+  position: relative;
+  overflow: hidden;
+}
+#btnReplay::after {
+  content:'';
+  position: absolute;
+  top: -50%; left: -60%;
+  width: 40%; height: 200%;
+  background: rgba(255,255,255,0.25);
+  transform: skewX(-20deg);
+  animation: btnShine 2.5s ease-in-out 1.5s infinite;
+}
+@keyframes btnShine {
+  0%   { left: -60%; }
+  30%  { left: 130%; }
+  100% { left: 130%; }
+}
+@keyframes goBtnPop {
+  from { opacity:0; transform: scale(0.3) translateY(30px); }
+  to   { opacity:1; transform: scale(1) translateY(0); }
+}
+/* Stars background in game over */
+#gameOverPanel::before {
+  content: '✦ ✧ ✦ ✧ ✦ ✧ ✦ ✧ ✦ ✧ ✦';
+  position: absolute;
+  top: 12%; left: 50%;
+  transform: translateX(-50%);
+  font-size: 18px;
+  color: rgba(255,214,0,0.18);
+  letter-spacing: 8px;
+  white-space: nowrap;
+  animation: starsFlow 4s linear infinite;
+}
+#gameOverPanel::after {
+  content: '✧ ✦ ✧ ✦ ✧ ✦ ✧ ✦ ✧ ✦ ✧';
+  position: absolute;
+  bottom: 12%; left: 50%;
+  transform: translateX(-50%);
+  font-size: 18px;
+  color: rgba(255,100,100,0.15);
+  letter-spacing: 8px;
+  white-space: nowrap;
+  animation: starsFlow 4s linear infinite reverse;
+}
+@keyframes starsFlow {
+  0%   { letter-spacing: 6px;  opacity: 0.12; }
+  50%  { letter-spacing: 14px; opacity: 0.28; }
+  100% { letter-spacing: 6px;  opacity: 0.12; }
+}
+
+/* ========================================
+   PANTALLA DE INICIO CON GUÍA DE VOZ
+======================================== */
+
+/* Overlay de inicio que reemplaza el auto-arranque */
+#introScreen {
+  position: absolute;
+  inset: 0;
+  border-radius: 16px;
+  background: radial-gradient(ellipse at 50% 40%, #0d1b4b 0%, #060d2a 55%, #020710 100%);
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 0;
+  overflow: hidden;
+}
+#introScreen.fade-out {
+  animation: introFadeOut 0.6s ease forwards;
+  pointer-events: none;
+}
+@keyframes introFadeOut { to { opacity: 0; transform: scale(1.04); } }
+
+/* Estrellas decorativas de fondo */
+#introScreen::before {
+  content: '✦  ✧  ✦  ✧  ✦  ✧  ✦  ✧  ✦';
+  position: absolute;
+  top: 8%;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 16px;
+  color: rgba(255,214,0,0.12);
+  letter-spacing: 10px;
+  white-space: nowrap;
+  animation: starsGlow 4s ease-in-out infinite;
+  pointer-events: none;
+}
+#introScreen::after {
+  content: '✧  ✦  ✧  ✦  ✧  ✦  ✧  ✦  ✧';
+  position: absolute;
+  bottom: 8%;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 16px;
+  color: rgba(100,180,255,0.10);
+  letter-spacing: 10px;
+  white-space: nowrap;
+  animation: starsGlow 4s ease-in-out 2s infinite;
+  pointer-events: none;
+}
+@keyframes starsGlow {
+  0%,100% { opacity: 0.5; letter-spacing: 8px; }
+  50%     { opacity: 1;   letter-spacing: 14px; }
+}
+
+.intro-hero {
+  font-size: clamp(64px, 14vw, 100px);
+  line-height: 1;
+  margin-bottom: 10px;
+  filter: drop-shadow(0 6px 24px rgba(255,214,0,0.65));
+  animation: heroFloat 3s ease-in-out infinite, heroPop 0.8s cubic-bezier(0.34,1.56,0.64,1) both;
+}
+@keyframes heroPop   { from { transform: scale(0.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes heroFloat { 0%,100%{transform:translateY(0) rotate(-2deg)} 50%{transform:translateY(-14px) rotate(2deg)} }
+
+.intro-title {
+  font-family: 'Fredoka One', cursive;
+  font-size: clamp(34px, 7.5vw, 64px);
+  color: #ffd600;
+  text-shadow: 3px 3px 0 #e65100, 0 0 40px rgba(255,180,0,0.55);
+  line-height: 1.05;
+  margin-bottom: 6px;
+  animation: titleDrop 0.7s cubic-bezier(0.34,1.56,0.64,1) 0.2s both;
+}
+@keyframes titleDrop { from { transform: translateY(-32px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+.intro-sub {
+  font-family: 'Nunito', cursive;
+  font-size: clamp(12px, 2.4vw, 16px);
+  color: rgba(255,255,255,0.65);
+  margin-bottom: 30px;
+  max-width: 340px;
+  text-align: center;
+  line-height: 1.5;
+  animation: titleDrop 0.6s ease 0.35s both;
+}
+
+/* Botón grande de inicio — inicia el audio */
+.intro-play-btn {
+  font-family: 'Fredoka One', cursive;
+  font-size: clamp(18px, 3.5vw, 26px);
+  padding: 15px 48px;
+  border: none;
+  border-radius: 50px;
+  background: linear-gradient(to bottom, #66bb6a, #2e7d32);
+  color: #fff;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-shadow: 0 7px 0 rgba(0,0,0,0.35), 0 0 30px rgba(102,187,106,0.55);
+  transition: transform 0.12s, box-shadow 0.12s;
+  animation: btnPop 0.65s cubic-bezier(0.34,1.56,0.64,1) 0.5s both, btnGlow 2s ease-in-out 1.2s infinite;
+  -webkit-tap-highlight-color: transparent;
+  text-align: center;
+}
+@keyframes btnPop { from { transform: scale(0.4) translateY(20px); opacity: 0; } to { transform: scale(1) translateY(0); opacity: 1; } }
+@keyframes btnGlow {
+  0%,100% { box-shadow: 0 7px 0 rgba(0,0,0,0.35), 0 0 22px rgba(102,187,106,0.45); }
+  50%     { box-shadow: 0 7px 0 rgba(0,0,0,0.35), 0 0 42px rgba(102,187,106,0.8); }
+}
+.intro-play-btn:hover  { transform: translateY(-3px); }
+.intro-play-btn:active { transform: translateY(3px); box-shadow: 0 3px 0 rgba(0,0,0,0.35); }
+.intro-play-btn .btn-icon { font-size: 26px; }
+
+/* ========================================
+   BARRA DE VOZ (barra inferior narradora)
+======================================== */
+#voiceBar {
+  position: absolute;
+  bottom: 78px;   /* justo encima de los controles móvil */
+  left: 6px;
+  right: 6px;
+  z-index: 8000;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(20px);
+  transition: opacity 0.4s ease, transform 0.4s cubic-bezier(0.34,1.56,0.64,1);
+}
+#voiceBar.visible {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: all;
+}
+.vb-inner {
+  background: linear-gradient(135deg, rgba(6,10,35,0.96), rgba(3,7,25,0.97));
+  border: 2px solid rgba(255,214,0,0.5);
+  border-radius: 14px;
+  padding: 11px 14px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  box-shadow: 0 8px 28px rgba(0,0,0,0.7), 0 0 18px rgba(255,214,0,0.1);
+  backdrop-filter: blur(8px);
+}
+
+/* Ondas de audio animadas */
+.vb-waves {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 24px;
+  flex-shrink: 0;
+}
+.vb-waves span {
+  display: block;
+  width: 4px;
+  border-radius: 2px;
+  background: #ffd600;
+  animation: waveBar 0.5s ease-in-out infinite alternate;
+}
+.vb-waves span:nth-child(1) { height: 6px;  animation-delay: 0s;    }
+.vb-waves span:nth-child(2) { height: 17px; animation-delay: 0.09s; }
+.vb-waves span:nth-child(3) { height: 24px; animation-delay: 0.18s; }
+.vb-waves span:nth-child(4) { height: 15px; animation-delay: 0.13s; }
+.vb-waves span:nth-child(5) { height: 8px;  animation-delay: 0.04s; }
+@keyframes waveBar {
+  from { transform: scaleY(0.2); opacity: 0.45; }
+  to   { transform: scaleY(1);   opacity: 1; }
+}
+#voiceBar.paused .vb-waves span {
+  animation-play-state: paused;
+  transform: scaleY(0.2);
+  opacity: 0.3;
+}
+
+.vb-text {
+  flex: 1;
+  font-family: 'Nunito', cursive;
+  font-size: clamp(12px, 2vw, 14px);
+  color: rgba(255,255,255,0.9);
+  line-height: 1.45;
+  font-weight: 700;
+}
+.vb-skip {
+  font-family: 'Fredoka One', cursive;
+  font-size: 11px;
+  background: rgba(255,214,0,0.14);
+  border: 2px solid rgba(255,214,0,0.38);
+  border-radius: 8px;
+  color: #ffd600;
+  padding: 5px 10px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: all 0.18s;
+  -webkit-tap-highlight-color: transparent;
+}
+.vb-skip:hover { background: rgba(255,214,0,0.26); border-color: #ffd600; }
+
+/* Resaltado de elementos guiados */
+.guide-hl {
+  outline: 3px solid #ffd600 !important;
+  outline-offset: 3px !important;
+  box-shadow: 0 0 0 5px rgba(255,214,0,0.22), 0 0 16px rgba(255,214,0,0.3) !important;
+  transition: outline 0.3s, box-shadow 0.3s !important;
+  border-radius: 6px;
+}
+
+/* ══════════════════════════════════════════════
+   MODE SELECTOR (cards en menú inicial)
+══════════════════════════════════════════════ */.mode-cards {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+.mode-card {
+  width: 160px;
+  background: rgba(255,255,255,0.08);
+  border: 3px solid rgba(255,255,255,0.25);
+  border-radius: 20px;
+  padding: 18px 12px 14px;
+  cursor: pointer;
+  transition: transform 0.15s, background 0.15s, border-color 0.15s;
+  -webkit-tap-highlight-color: transparent;
+  position: relative;
+}
+.mode-card:hover  { transform: translateY(-6px); background: rgba(255,255,255,0.15); }
+.mode-card:active { transform: scale(0.95); }
+.mode-card.mc-solo   { border-color: rgba(66,165,245,0.6); }
+.mode-card.mc-coop   { border-color: rgba(105,240,174,0.65); }
+.mode-card.mc-versus { border-color: rgba(239,83,80,0.65); }
+.mode-card .mc-icon { font-size: 46px; line-height: 1; margin-bottom: 8px; }
+.mode-card .mc-name { font-size: 22px; color: #ffd600; }
+.mode-card .mc-sub  { font-family:'Nunito',cursive; font-size: 12px; color: rgba(255,255,255,0.65); margin-top: 4px; line-height: 1.35; }
+.mode-card .mc-badge {
+  position: absolute; top: -8px; right: -6px;
+  background: linear-gradient(135deg,#ff5252,#b71c1c);
+  color: #fff; font-family:'Nunito',cursive; font-size: 10px;
+  padding: 3px 9px; border-radius: 20px; font-weight: 900;
+  letter-spacing: 1px; box-shadow: 0 3px 8px rgba(0,0,0,0.4);
+}
+
+/* ══════════════════════════════════════════════
+   SUBMENU VERSUS (después de elegir modo)
+══════════════════════════════════════════════ */
+.vs-setup {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  max-width: 520px;
+}
+.vs-players {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.vs-player-box {
+  background: rgba(255,255,255,0.08);
+  border-radius: 18px;
+  padding: 12px 16px;
+  min-width: 180px;
+  text-align: center;
+  border: 3px solid;
+}
+.vs-player-box.p1 { border-color: #42a5f5; }
+.vs-player-box.p2 { border-color: #ef5350; }
+.vs-player-box .vs-pname { font-size: 16px; margin-bottom: 6px; }
+.vs-player-box.p1 .vs-pname { color: #42a5f5; }
+.vs-player-box.p2 .vs-pname { color: #ef5350; }
+.vs-player-box .vs-emoji-row {
+  display: flex; gap: 4px; justify-content: center; flex-wrap: wrap;
+}
+.vs-emoji-pick {
+  font-size: 28px;
+  padding: 4px 6px;
+  border-radius: 10px;
+  cursor: pointer;
+  border: 2px solid transparent;
+  background: rgba(0,0,0,0.25);
+  transition: transform 0.1s, border-color 0.15s;
+  -webkit-tap-highlight-color: transparent;
+}
+.vs-emoji-pick:hover { transform: scale(1.15); }
+.vs-emoji-pick.selected.p1-sel { border-color: #42a5f5; background: rgba(66,165,245,0.25); box-shadow: 0 0 8px rgba(66,165,245,0.5); }
+.vs-emoji-pick.selected.p2-sel { border-color: #ef5350; background: rgba(239,83,80,0.25); box-shadow: 0 0 8px rgba(239,83,80,0.5); }
+.vs-vs {
+  font-family:'Fredoka One',cursive;
+  font-size: 36px;
+  color: #ffd600;
+  text-shadow: 2px 2px 0 #b71c1c;
+}
+.vs-controls-info {
+  display: flex; gap: 14px; flex-wrap: wrap; justify-content: center;
+  font-family:'Nunito',cursive; font-size: 13px;
+  color: rgba(255,255,255,0.75);
+}
+.vs-ctrl-pill {
+  background: rgba(0,0,0,0.35);
+  border: 2px solid rgba(255,255,255,0.2);
+  border-radius: 12px;
+  padding: 6px 12px;
+}
+.vs-ctrl-pill.p1 { border-color: rgba(66,165,245,0.5); }
+.vs-ctrl-pill.p2 { border-color: rgba(239,83,80,0.5); }
+
+/* Win condition selector */
+.vs-wincond {
+  display: flex; gap: 8px; flex-wrap: wrap; justify-content: center;
+}
+.vs-wincond .wc {
+  font-family:'Fredoka One',cursive;
+  font-size: 14px;
+  padding: 8px 16px;
+  border-radius: 30px;
+  background: rgba(255,255,255,0.08);
+  border: 2px solid rgba(255,255,255,0.2);
+  color: #fff;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.vs-wincond .wc.active {
+  background: rgba(255,214,0,0.25);
+  border-color: #ffd600;
+  color: #ffd600;
+  box-shadow: 0 0 10px rgba(255,214,0,0.4);
+}
+
+/* ══════════════════════════════════════════════
+   VERSUS IN-GAME: divisor central
+══════════════════════════════════════════════ */
+.vs-divider {
+  position: absolute;
+  top: 0; bottom: 0;
+  left: 50%;
+  width: 4px;
+  background: linear-gradient(180deg, rgba(255,255,255,0.7), rgba(255,255,255,0.2));
+  transform: translateX(-50%);
+  z-index: 12;
+  pointer-events: none;
+  box-shadow: 0 0 14px rgba(255,255,255,0.4);
+}
+.vs-divider::before {
+  content: 'VS';
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%,-50%);
+  font-family:'Fredoka One',cursive;
+  font-size: 22px;
+  color: #ffd600;
+  background: #1a1a2e;
+  border: 3px solid #ffd600;
+  border-radius: 50%;
+  width: 46px; height: 46px;
+  display: flex; align-items: center; justify-content: center;
+  text-shadow: 1px 1px 0 #b71c1c;
+  box-shadow: 0 0 16px rgba(255,214,0,0.5);
+}
+
+/* ══════════════════════════════════════════════
+   VERSUS HUD: barra superior con tug of war
+══════════════════════════════════════════════ */
+#vsTopHud {
+  position: absolute;
+  top: 8px; left: 0; right: 0;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 14px;
+  z-index: 16;
+  pointer-events: none;
+}
+.vs-side-info {
+  display: flex; flex-direction: column;
+  gap: 3px;
+  background: rgba(0,0,0,0.55);
+  backdrop-filter: blur(4px);
+  border-radius: 14px;
+  padding: 6px 12px;
+  border: 2px solid;
+  min-width: 110px;
+}
+.vs-side-info.p1 { border-color: rgba(66,165,245,0.6); align-items: flex-start; }
+.vs-side-info.p2 { border-color: rgba(239,83,80,0.6); align-items: flex-end; }
+.vs-side-info .vsi-name {
+  font-size: 13px;
+  letter-spacing: 1px;
+}
+.vs-side-info.p1 .vsi-name { color: #64b5f6; }
+.vs-side-info.p2 .vsi-name { color: #ef9a9a; }
+.vs-side-info .vsi-stats {
+  font-size: 15px;
+  color: #fff;
+  white-space: nowrap;
+}
+
+/* Tug-of-war bar central */
+#vsTugBar {
+  flex: 1;
+  margin: 0 12px;
+  height: 22px;
+  background: rgba(0,0,0,0.5);
+  border-radius: 14px;
+  border: 2px solid rgba(255,255,255,0.3);
+  position: relative;
+  overflow: hidden;
+  box-shadow: inset 0 2px 6px rgba(0,0,0,0.4);
+}
+#vsTugFill {
+  position: absolute;
+  top: 0; bottom: 0;
+  left: 0;
+  width: 50%;
+  background: linear-gradient(90deg, #42a5f5, #1565c0);
+  transition: width 0.35s cubic-bezier(0.34,1.56,0.64,1);
+  box-shadow: 2px 0 8px rgba(66,165,245,0.5);
+}
+#vsTugFill.lead-p2 {
+  background: linear-gradient(90deg, #ef5350, #b71c1c);
+  box-shadow: -2px 0 8px rgba(239,83,80,0.5);
+}
+#vsTugBar .vstug-center {
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%,-50%);
+  width: 2px; height: 60%;
+  background: rgba(255,255,255,0.5);
+  z-index: 2;
+}
+
+/* ══════════════════════════════════════════════
+   VERSUS PALABRAS (cada lado)
+══════════════════════════════════════════════ */
+.vs-wordbox {
+  position: absolute;
+  top: 70px;
+  background: rgba(0,0,0,0.55);
+  border: 3px solid;
+  backdrop-filter: blur(6px);
+  border-radius: 16px;
+  padding: 4px 16px 6px;
+  font-family:'Fredoka One',cursive;
+  font-size: clamp(20px, 3.5vw, 36px);
+  letter-spacing: 5px;
+  color: #fff;
+  text-shadow: 2px 2px 0 rgba(0,0,0,0.4);
+  z-index: 15;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.vs-wordbox.p1 {
+  left: 25%; transform: translateX(-50%);
+  border-color: rgba(66,165,245,0.6);
+}
+.vs-wordbox.p2 {
+  left: 75%; transform: translateX(-50%);
+  border-color: rgba(239,83,80,0.6);
+}
+
+/* ══════════════════════════════════════════════
+   POWER-UPS (slots y efectos)
+══════════════════════════════════════════════ */
+.vs-powerslot {
+  position: absolute;
+  bottom: 86px;
+  width: 56px; height: 56px;
+  background: rgba(0,0,0,0.55);
+  border: 3px dashed rgba(255,255,255,0.35);
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 32px;
+  z-index: 18;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+.vs-powerslot.p1 { left: 12px; }
+.vs-powerslot.p2 { right: 12px; }
+.vs-powerslot.has-power {
+  border-style: solid;
+  animation: powerPulse 1.2s ease-in-out infinite;
+}
+.vs-powerslot.has-power.p1 {
+  border-color: #ffd600;
+  box-shadow: 0 0 16px rgba(255,214,0,0.7);
+}
+.vs-powerslot.has-power.p2 {
+  border-color: #ffd600;
+  box-shadow: 0 0 16px rgba(255,214,0,0.7);
+}
+.vs-powerslot.empty { opacity: 0.4; }
+.vs-powerslot:active.has-power { transform: scale(0.85); }
+@keyframes powerPulse {
+  0%,100% { transform: scale(1); }
+  50%     { transform: scale(1.08); }
+}
+.vs-powerslot .pwr-key {
+  position: absolute;
+  bottom: -16px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family:'Nunito',cursive;
+  font-size: 10px;
+  color: rgba(255,255,255,0.6);
+  background: rgba(0,0,0,0.5);
+  padding: 1px 6px;
+  border-radius: 8px;
+  white-space: nowrap;
+}
+
+/* Power-up sabotage effects (overlays sobre el lado del rival) */
+.vs-fog {
+  position: absolute;
+  top: 0; bottom: 0;
+  width: 50%;
+  background: radial-gradient(ellipse at center, rgba(120,120,150,0.7) 0%, rgba(50,50,80,0.85) 100%);
+  pointer-events: none;
+  z-index: 14;
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+.vs-fog.on { opacity: 0.85; }
+.vs-fog.p1 { left: 0; }
+.vs-fog.p2 { right: 0; left: auto; }
+
+/* Mensaje de power-up */
+.vs-power-msg {
+  position: absolute;
+  top: 38%;
+  width: 50%;
+  text-align: center;
+  font-family:'Fredoka One',cursive;
+  font-size: clamp(20px, 3vw, 32px);
+  color: #ffd600;
+  text-shadow: 2px 2px 0 #b71c1c, 0 0 20px #ff5252;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 19;
+  transition: opacity 0.3s;
+}
+.vs-power-msg.on { opacity: 1; }
+.vs-power-msg.p1 { left: 0; }
+.vs-power-msg.p2 { right: 0; }
+
+/* ══════════════════════════════════════════════
+   VERSUS CONTROLES MÓVILES (uno a cada lado)
+══════════════════════════════════════════════ */
+#vsMobileCtrl {
+  position: absolute;
+  bottom: 8px; left: 0; right: 0;
+  height: 64px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  z-index: 20;
+  padding: 0 8px;
+  pointer-events: none;
+}
+.vs-side-ctrl {
+  display: flex; gap: 6px;
+  pointer-events: all;
+}
+.vs-mb {
+  width: 60px; height: 54px;
+  background: rgba(255,255,255,0.18);
+  border: 3px solid rgba(255,255,255,0.4);
+  border-radius: 14px;
+  font-size: 24px;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.1s;
+}
+.vs-mb:active { background: rgba(255,255,255,0.45); }
+.vs-mb.p1-ctrl { border-color: rgba(66,165,245,0.6); }
+.vs-mb.p2-ctrl { border-color: rgba(239,83,80,0.6); }
+
+/* ══════════════════════════════════════════════
+   PANTALLA DE VICTORIA VERSUS
+══════════════════════════════════════════════ */
+#vsWinPanel {
+  background: radial-gradient(ellipse at center, rgba(10,5,40,0.97) 0%, rgba(0,0,20,0.99) 100%);
+  display: flex; flex-direction: column;
+  justify-content: center; align-items: center;
+  gap: 18px;
+  text-align: center;
+}
+.vs-win-title {
+  font-family:'Fredoka One',cursive;
+  font-size: clamp(40px, 9vw, 84px);
+  background: linear-gradient(135deg, #ffd600, #ff6d00, #ffd600);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  animation: goShimmer 2s linear infinite;
+  filter: drop-shadow(0 2px 8px rgba(255,180,0,0.5));
+}
+.vs-win-emoji {
+  font-size: clamp(80px, 14vw, 140px);
+  filter: drop-shadow(0 0 24px rgba(255,214,0,0.7));
+  animation: popIn 0.7s cubic-bezier(0.34,1.56,0.64,1);
+}
+.vs-win-sub {
+  font-family:'Nunito',cursive;
+  font-size: clamp(16px, 2.8vw, 22px);
+  color: rgba(255,255,255,0.85);
+}
+.vs-win-scoreline {
+  display: flex; gap: 22px; align-items: center;
+  font-family:'Fredoka One',cursive;
+  font-size: clamp(20px, 3.5vw, 30px);
+  margin-top: 4px;
+}
+.vs-win-scoreline .ws-p1 { color: #42a5f5; }
+.vs-win-scoreline .ws-p2 { color: #ef5350; }
+.vs-win-scoreline .ws-sep { color: rgba(255,255,255,0.4); font-size: 22px; }
+.vs-win-loser-emoji {
+  font-size: 36px;
+  filter: grayscale(0.5);
+  opacity: 0.65;
+}
+
+/* Body class para evitar mostrar HUD solo cuando estamos en versus */
+body.versus-mode #hud,
+body.versus-mode #wordBox,
+body.versus-mode #hintBox,
+body.versus-mode #bottomHud,
+body.versus-mode #mobileCtrl {
+  display: none !important;
+}
+body.solo-mode #vsTopHud,
+body.solo-mode .vs-divider,
+body.solo-mode .vs-wordbox,
+body.solo-mode .vs-powerslot,
+body.solo-mode .vs-fog,
+body.solo-mode #vsMobileCtrl {
+  display: none !important;
+}
+
+/* ══════════════════════════════════════════════
+   MODO COOPERATIVO — UI compartida
+══════════════════════════════════════════════ */
+/* HUD compartido cooperativo (arriba) */
+#coopHud {
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 54px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  pointer-events: none;
+  z-index: 16;
+  gap: 8px;
+}
+.coop-side {
+  display: flex; flex-direction: row;
+  align-items: center;
+  background: rgba(0,0,0,0.55);
+  backdrop-filter: blur(4px);
+  border-radius: 30px;
+  padding: 4px 12px;
+  border: 2px solid;
+  gap: 6px;
+  white-space: nowrap;
+}
+.coop-side.p1 { border-color: rgba(105,240,174,0.6); }
+.coop-side.p2 { border-color: rgba(64,196,255,0.6); }
+.coop-side .cs-name { font-size: 13px; letter-spacing: 0.5px; }
+.coop-side.p1 .cs-name { color: #a5f5cc; }
+.coop-side.p2 .cs-name { color: #81d4fa; }
+.coop-side .cs-stats { font-size: 13px; color: #fff; white-space: nowrap; }
+
+/* Centro: total team y vidas compartidas */
+#coopCenter {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+#coopCenter .cc-team {
+  font-family:'Fredoka One',cursive;
+  font-size: 15px;
+  color: #ffd600;
+  text-shadow: 1px 1px 0 rgba(0,0,0,0.5);
+  white-space: nowrap;
+}
+#coopCenter .cc-lives {
+  font-size: 13px;
+  background: rgba(0,0,0,0.45);
+  border: 2px solid rgba(255,255,255,0.3);
+  border-radius: 24px;
+  padding: 1px 10px;
+  color: #fff;
+  white-space: nowrap;
+  letter-spacing: 1px;
+}
+
+/* Wordbox cooperativo: borde verde y bajado para no chocar con el HUD */
+body.coop-mode #wordBox {
+  top: 60px;
+  border-color: rgba(105,240,174,0.6);
+  box-shadow: 0 0 20px rgba(105,240,174,0.25);
+}
+body.coop-mode #hintBox {
+  top: 122px;
+}
+
+/* Bottom HUD coop: barras separadas por jugador */
+#coopBottomHud {
+  position: absolute;
+  bottom: 76px;
+  left: 0; right: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding: 0 14px;
+  pointer-events: none;
+  z-index: 15;
+  gap: 10px;
+}
+.coop-bar-wrap { flex: 1; max-width: 220px; }
+.coop-bar-label {
+  font-size: 12px; color: #fff;
+  text-shadow: 1px 1px 3px rgba(0,0,0,0.7);
+  margin-bottom: 3px;
+}
+.coop-bar-track {
+  height: 10px;
+  background: rgba(255,255,255,0.18);
+  border-radius: 8px;
+  border: 2px solid rgba(255,255,255,0.28);
+  overflow: hidden;
+}
+.coop-bar-fill { height: 100%; border-radius: 8px; width: 0%; transition: width 0.3s ease; }
+.coop-bar-fill.p1 { background: linear-gradient(90deg,#69f0ae,#00c853); }
+.coop-bar-fill.p2 { background: linear-gradient(90deg,#40c4ff,#0288d1); }
+
+/* Barra central compartida de progreso de palabra */
+.coop-progress {
+  width: 100px;
+  text-align: center;
+}
+.coop-progress .cp-label { font-size: 12px; color: #ffd600; }
+.coop-progress .cp-num   { font-family:'Fredoka One',cursive; font-size: 18px; color: #fff; text-shadow: 1px 1px 0 #000; }
+
+/* Mensaje de sinergia (combo de equipo) */
+#coopSynergy {
+  position: absolute;
+  top: 40%;
+  left: 50%;
+  transform: translate(-50%,-50%);
+  font-family:'Fredoka One',cursive;
+  font-size: clamp(28px,5vw,46px);
+  color: #ffd600;
+  text-shadow: 0 0 24px #69f0ae, 2px 2px 0 #1b5e20;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 33;
+  transition: opacity 0.3s, transform 0.4s;
+  white-space: nowrap;
+}
+#coopSynergy.on {
+  opacity: 1;
+  transform: translate(-50%,-60%);
+  animation: synergyPop 0.5s ease-out;
+}
+@keyframes synergyPop {
+  0%   { transform: translate(-50%,-40%) scale(0.5); opacity: 0; }
+  60%  { transform: translate(-50%,-65%) scale(1.2); opacity: 1; }
+  100% { transform: translate(-50%,-60%) scale(1);   opacity: 1; }
+}
+
+/* Línea visual entre los dos personajes cuando hay sinergia */
+#coopSyncLine {
+  position: absolute;
+  pointer-events: none;
+  z-index: 14;
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+#coopSyncLine.on { opacity: 1; animation: syncFlash 0.6s ease-out; }
+@keyframes syncFlash {
+  0%, 100% { opacity: 0.4; }
+  50%      { opacity: 1; }
+}
+
+/* Controles móviles cooperativo: dos pares como en versus */
+#coopMobileCtrl {
+  position: absolute;
+  bottom: 8px; left: 0; right: 0;
+  height: 64px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  z-index: 20;
+  padding: 0 8px;
+  pointer-events: none;
+}
+.coop-side-ctrl {
+  display: flex; gap: 6px;
+  pointer-events: all;
+}
+.coop-mb {
+  width: 60px; height: 54px;
+  background: rgba(255,255,255,0.18);
+  border: 3px solid rgba(255,255,255,0.4);
+  border-radius: 14px;
+  font-size: 24px;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.1s;
+}
+.coop-mb:active { background: rgba(255,255,255,0.45); }
+.coop-mb.p1-ctrl { border-color: rgba(105,240,174,0.6); }
+.coop-mb.p2-ctrl { border-color: rgba(64,196,255,0.6); }
+
+/* Panel de victoria cooperativo */
+#coopWinPanel {
+  background: radial-gradient(ellipse at center, rgba(8,30,16,0.97) 0%, rgba(0,15,5,0.99) 100%);
+  display: flex; flex-direction: column;
+  justify-content: center; align-items: center;
+  gap: 16px; text-align: center;
+}
+.coop-win-title {
+  font-family:'Fredoka One',cursive;
+  font-size: clamp(36px,8vw,72px);
+  background: linear-gradient(135deg, #ffd600, #69f0ae, #ffd600);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  animation: goShimmer 2s linear infinite;
+  filter: drop-shadow(0 2px 8px rgba(105,240,174,0.5));
+}
+.coop-win-emojis {
+  display: flex; align-items: center; gap: 14px;
+  font-size: clamp(56px,10vw,100px);
+  filter: drop-shadow(0 0 18px rgba(255,214,0,0.6));
+  animation: popIn 0.7s cubic-bezier(0.34,1.56,0.64,1);
+}
+.coop-win-emojis .cwe-plus {
+  font-family:'Fredoka One',cursive;
+  font-size: clamp(32px,5vw,52px);
+  color: #ffd600;
+  text-shadow: 2px 2px 0 #b71c1c;
+}
+.coop-win-stats {
+  font-family:'Nunito',cursive;
+  font-size: clamp(15px,2.6vw,20px);
+  color: rgba(255,255,255,0.9);
+  background: rgba(0,0,0,0.4);
+  border-radius: 14px;
+  padding: 12px 20px;
+  border: 2px solid rgba(105,240,174,0.4);
+}
+.coop-win-stats b { color: #ffd600; font-weight: 700; }
+
+/* Body class: ocultar elementos no relevantes en modo coop */
+body.coop-mode #hud,
+body.coop-mode #bottomHud,
+body.coop-mode #mobileCtrl,
+body.coop-mode #vsTopHud,
+body.coop-mode .vs-divider,
+body.coop-mode .vs-wordbox,
+body.coop-mode .vs-powerslot,
+body.coop-mode .vs-fog,
+body.coop-mode #vsMobileCtrl {
+  display: none !important;
+}
+
+/* Y los elementos coop se ocultan fuera del modo */
+body.solo-mode #coopHud,
+body.solo-mode #coopBottomHud,
+body.solo-mode #coopMobileCtrl,
+body.solo-mode #coopSynergy,
+body.solo-mode #coopSyncLine,
+body.versus-mode #coopHud,
+body.versus-mode #coopBottomHud,
+body.versus-mode #coopMobileCtrl,
+body.versus-mode #coopSynergy,
+body.versus-mode #coopSyncLine {
+  display: none !important;
+}
+
+/* ══════════════════════════════════════════════
+   SETUP COOPERATIVO — DISEÑO AMIGABLE PARA NIÑOS
+══════════════════════════════════════════════ */
+#coopSetupPanel {
+  padding: 8px;
+  justify-content: flex-start;
+}
+.coop-setup-wrap {
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 8px;
+}
+.coop-setup-title {
+  font-family:'Fredoka One',cursive;
+  font-size: clamp(28px, 6vw, 46px);
+  color: #ffd600;
+  text-shadow: 3px 3px 0 #2e7d32, 5px 5px 18px rgba(0,0,0,0.5);
+  line-height: 1.1;
+  text-align: center;
+}
+.coop-setup-subtitle {
+  font-family:'Nunito',cursive;
+  font-size: clamp(14px, 2.5vw, 18px);
+  color: #a5f5cc;
+  text-align: center;
+  margin-bottom: 4px;
+}
+
+/* Pasos numerados */
+.coop-step {
+  width: 100%;
+  background: rgba(255,255,255,0.07);
+  border: 2px solid rgba(105,240,174,0.3);
+  border-radius: 20px;
+  padding: 14px 14px 16px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.coop-step-num {
+  position: absolute;
+  top: -16px;
+  left: 16px;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #ffd600, #ff9800);
+  color: #4a3000;
+  font-family:'Fredoka One',cursive;
+  font-size: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 3px solid #1a1a2e;
+  box-shadow: 0 4px 10px rgba(0,0,0,0.4);
+}
+.coop-step-title {
+  font-family:'Fredoka One',cursive;
+  font-size: clamp(16px, 3vw, 22px);
+  color: #fff;
+  text-shadow: 1px 1px 0 rgba(0,0,0,0.5);
+  text-align: center;
+}
+
+/* Selector de personaje grande con flechas */
+.coop-pick-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.coop-pick-card {
+  background: rgba(255,255,255,0.08);
+  border: 3px solid;
+  border-radius: 20px;
+  padding: 10px 14px 12px;
+  width: 180px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.coop-pick-card.p1 { border-color: #69f0ae; box-shadow: 0 0 16px rgba(105,240,174,0.3); }
+.coop-pick-card.p2 { border-color: #40c4ff; box-shadow: 0 0 16px rgba(64,196,255,0.3); }
+.coop-pick-label {
+  font-family:'Fredoka One',cursive;
+  font-size: 16px;
+  letter-spacing: 1px;
+}
+.coop-pick-card.p1 .coop-pick-label { color: #a5f5cc; }
+.coop-pick-card.p2 .coop-pick-label { color: #81d4fa; }
+.coop-pick-big {
+  font-size: 76px;
+  line-height: 1;
+  filter: drop-shadow(0 4px 8px rgba(0,0,0,0.4));
+  animation: pickBounce 2.5s ease-in-out infinite;
+}
+@keyframes pickBounce {
+  0%,100% { transform: translateY(0); }
+  50%     { transform: translateY(-6px); }
+}
+.coop-pick-name {
+  font-family:'Fredoka One',cursive;
+  font-size: 18px;
+  color: #fff;
+  text-shadow: 1px 1px 0 rgba(0,0,0,0.6);
+}
+.coop-pick-arrows {
+  display: flex;
+  gap: 6px;
+  margin-top: 4px;
+}
+.coop-arrow-btn {
+  width: 52px;
+  height: 42px;
+  font-size: 22px;
+  background: rgba(255,255,255,0.15);
+  border: 2px solid rgba(255,255,255,0.4);
+  border-radius: 14px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.1s, background 0.15s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.coop-arrow-btn:hover { background: rgba(255,255,255,0.25); }
+.coop-arrow-btn:active { transform: scale(0.9); }
+
+.coop-plus {
+  font-family:'Fredoka One',cursive;
+  font-size: clamp(36px, 6vw, 52px);
+  color: #ffd600;
+  text-shadow: 2px 2px 0 #b71c1c, 0 0 14px rgba(255,214,0,0.5);
+  align-self: center;
+}
+
+/* Selector de meta de palabras */
+.coop-goal-row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.coop-goal-card {
+  width: 100px;
+  background: rgba(255,255,255,0.08);
+  border: 3px solid rgba(255,255,255,0.25);
+  border-radius: 16px;
+  padding: 10px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.15s, border-color 0.15s, background 0.15s;
+}
+.coop-goal-card:hover { transform: translateY(-4px); background: rgba(255,255,255,0.15); }
+.coop-goal-card:active { transform: scale(0.95); }
+.coop-goal-card.active {
+  background: rgba(255,214,0,0.25);
+  border-color: #ffd600;
+  box-shadow: 0 0 14px rgba(255,214,0,0.5);
+}
+.coop-goal-card .cgc-num {
+  font-family:'Fredoka One',cursive;
+  font-size: 38px;
+  color: #ffd600;
+  line-height: 1;
+  text-shadow: 2px 2px 0 #b71c1c;
+}
+.coop-goal-card .cgc-lbl {
+  font-family:'Nunito',cursive;
+  font-size: 13px;
+  color: rgba(255,255,255,0.85);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+/* Reglas con iconos grandes */
+.coop-rules {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  max-width: 480px;
+}
+.coop-rule {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: rgba(105,240,174,0.08);
+  border: 2px solid rgba(105,240,174,0.25);
+  border-radius: 14px;
+  padding: 8px 14px;
+}
+.coop-rule .cr-icon {
+  font-size: 32px;
+  flex-shrink: 0;
+}
+.coop-rule .cr-text {
+  font-family:'Nunito',cursive;
+  font-size: clamp(13px, 2.4vw, 16px);
+  color: rgba(255,255,255,0.95);
+  font-weight: 700;
+  line-height: 1.3;
+}
+.coop-rule .cr-text b {
+  color: #ffd600;
+}
+
+/* Controles */
+.coop-controls-box {
+  width: 100%;
+  max-width: 480px;
+  background: rgba(0,0,0,0.3);
+  border: 2px solid rgba(255,255,255,0.15);
+  border-radius: 14px;
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.coop-ctrl-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-family:'Nunito',cursive;
+  font-size: 13px;
+  color: rgba(255,255,255,0.85);
+}
+.coop-ctrl-tag {
+  font-family:'Fredoka One',cursive;
+  font-size: 14px;
+  padding: 4px 10px;
+  border-radius: 20px;
+  margin-right: 4px;
+}
+.coop-ctrl-tag.p1 { background: rgba(105,240,174,0.25); color: #a5f5cc; border: 2px solid #69f0ae; }
+.coop-ctrl-tag.p2 { background: rgba(64,196,255,0.25); color: #81d4fa; border: 2px solid #40c4ff; }
+.coop-key {
+  background: #fff;
+  color: #1a1a2e;
+  font-family:'Fredoka One',cursive;
+  font-size: 14px;
+  padding: 3px 10px;
+  border-radius: 6px;
+  border: 2px solid #ccc;
+  box-shadow: 0 2px 0 #999;
+  min-width: 28px;
+  text-align: center;
+}
+.coop-ctrl-or {
+  color: rgba(255,255,255,0.5);
+  font-style: italic;
+  margin: 0 4px;
+}
+.coop-ctrl-note {
+  margin-left: auto;
+  color: rgba(255,255,255,0.5);
+  font-style: italic;
+  font-size: 12px;
+}
+
+/* ══════════════════════════════════════════════
+   SETUP VERSUS — DISEÑO COMPACTO Y AMIGABLE
+══════════════════════════════════════════════ */
+#vsSetupPanel {
+  padding: 4px;
+  justify-content: center;
+  align-items: center;
+}
+.vs-setup-wrap {
+  width: 100%;
+  max-width: 720px;
+  max-height: 100%;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+}
+.vs-setup-title {
+  font-family:'Fredoka One',cursive;
+  font-size: clamp(22px, 4.5vw, 36px);
+  color: #ffd600;
+  text-shadow: 3px 3px 0 #b71c1c, 5px 5px 18px rgba(0,0,0,0.5);
+  line-height: 1.1;
+  text-align: center;
+}
+.vs-setup-subtitle {
+  font-family:'Nunito',cursive;
+  font-size: clamp(12px, 2vw, 15px);
+  color: #ff9999;
+  text-align: center;
+  margin-bottom: 2px;
+}
+
+/* Pasos numerados versus */
+.vs-step {
+  width: 100%;
+  background: rgba(255,255,255,0.06);
+  border: 2px solid rgba(239,83,80,0.35);
+  border-radius: 16px;
+  padding: 8px 12px 12px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.vs-step-num {
+  position: absolute;
+  top: -14px;
+  left: 14px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #ffd600, #ff6d00);
+  color: #4a1a00;
+  font-family:'Fredoka One',cursive;
+  font-size: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 3px solid #1a0a1e;
+  box-shadow: 0 3px 8px rgba(0,0,0,0.5);
+}
+.vs-step-title {
+  font-family:'Fredoka One',cursive;
+  font-size: clamp(14px, 2.6vw, 18px);
+  color: #fff;
+  text-shadow: 1px 1px 0 rgba(0,0,0,0.6);
+  text-align: center;
+}
+
+/* Selector de personajes versus */
+.vs-pick-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.vs-pick-card {
+  background: rgba(255,255,255,0.08);
+  border: 3px solid;
+  border-radius: 16px;
+  padding: 6px 12px 8px;
+  width: 160px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.vs-pick-card.p1 { border-color: #42a5f5; box-shadow: 0 0 14px rgba(66,165,245,0.4); }
+.vs-pick-card.p2 { border-color: #ef5350; box-shadow: 0 0 14px rgba(239,83,80,0.4); }
+.vs-pick-label {
+  font-family:'Fredoka One',cursive;
+  font-size: 13px;
+  letter-spacing: 1px;
+}
+.vs-pick-card.p1 .vs-pick-label { color: #81d4fa; }
+.vs-pick-card.p2 .vs-pick-label { color: #ef9a9a; }
+.vs-pick-big {
+  font-size: 56px;
+  line-height: 1;
+  filter: drop-shadow(0 4px 8px rgba(0,0,0,0.4));
+  animation: pickBounce 2.5s ease-in-out infinite;
+}
+.vs-pick-card.p2 .vs-pick-big { animation-delay: 0.5s; }
+.vs-pick-name {
+  font-family:'Fredoka One',cursive;
+  font-size: 15px;
+  color: #fff;
+  text-shadow: 1px 1px 0 rgba(0,0,0,0.6);
+}
+.vs-pick-arrows {
+  display: flex;
+  gap: 5px;
+  margin-top: 2px;
+}
+.vs-arrow-btn {
+  width: 46px;
+  height: 36px;
+  font-size: 18px;
+  background: rgba(255,255,255,0.15);
+  border: 2px solid rgba(255,255,255,0.4);
+  border-radius: 10px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.1s, background 0.15s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.vs-arrow-btn:hover  { background: rgba(255,255,255,0.25); }
+.vs-arrow-btn:active { transform: scale(0.9); }
+
+.vs-pick-vs {
+  font-family:'Fredoka One',cursive;
+  font-size: clamp(28px, 5vw, 40px);
+  color: #ffd600;
+  text-shadow: 2px 2px 0 #b71c1c, 0 0 14px rgba(255,100,0,0.6);
+  letter-spacing: 2px;
+  animation: vsThump 1.8s ease-in-out infinite;
+}
+@keyframes vsThump {
+  0%,100% { transform: scale(1); }
+  50%     { transform: scale(1.15); }
+}
+
+/* Cómo gana */
+.vs-goal-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.vs-goal-card {
+  width: 88px;
+  background: rgba(255,255,255,0.08);
+  border: 3px solid rgba(255,255,255,0.25);
+  border-radius: 14px;
+  padding: 6px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.15s, border-color 0.15s, background 0.15s;
+}
+.vs-goal-card:hover  { transform: translateY(-3px); background: rgba(255,255,255,0.15); }
+.vs-goal-card:active { transform: scale(0.95); }
+.vs-goal-card.active {
+  background: rgba(255,214,0,0.25);
+  border-color: #ffd600;
+  box-shadow: 0 0 14px rgba(255,214,0,0.5);
+}
+.vs-goal-card .vgc-icon { font-size: 22px; line-height: 1; }
+.vs-goal-card .vgc-num {
+  font-family:'Fredoka One',cursive;
+  font-size: 30px;
+  color: #ffd600;
+  line-height: 1;
+  text-shadow: 2px 2px 0 #b71c1c;
+}
+.vs-goal-card .vgc-lbl {
+  font-family:'Nunito',cursive;
+  font-size: 11px;
+  color: rgba(255,255,255,0.85);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+/* Barra inferior compacta con reglas y controles */
+.vs-rules-bar {
+  width: 100%;
+  max-width: 600px;
+  background: rgba(0,0,0,0.3);
+  border: 2px solid rgba(255,255,255,0.15);
+  border-radius: 12px;
+  padding: 6px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.vs-rule-mini {
+  font-family:'Nunito',cursive;
+  font-size: 12px;
+  color: rgba(255,255,255,0.9);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.vs-rule-mini b { color: #ffd600; font-weight: 700; }
+.vs-rule-mini .vs-key {
+  background: #fff;
+  color: #1a1a2e;
+  font-family:'Fredoka One',cursive;
+  font-size: 12px;
+  padding: 1px 7px;
+  border-radius: 5px;
+  border: 1.5px solid #ccc;
+  box-shadow: 0 1.5px 0 #999;
+  min-width: 18px;
+  text-align: center;
+  margin: 0 1px;
+}
+
+</style>
+<body class="solo-mode">
+
+<div id="gameWrap">
+  <!-- Canvas where the game world is drawn -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- HUD -->
+  <div id="hudButtons">
+    <div class="ibtn" id="btnMusic"  title="Música">🎵</div>
+    <div class="ibtn" id="btnPause"  title="Pausa">⏸️</div>
+  </div>
+
+  <div id="hud">
+    <div id="hudLeft">
+      <div class="hpill" id="hudScore">⭐ 0</div>
+      <div class="hpill" id="hudLevel">📚 Nv.1</div>
+    </div>
+    <div id="hudRight">
+      <div class="hpill" id="hudLives">❤️❤️❤️</div>
+    </div>
+  </div>
+
+  <div id="wordBox">CARGA...</div>
+  <div id="hintBox">🔍 Busca las letras que caen</div>
+
+  <div id="bottomHud">
+    <div class="bar-wrap">
+      <div class="bar-label">🔥 Combo: <span id="comboNum">0</span></div>
+      <div class="bar-track"><div class="bar-fill" id="comboFill"></div></div>
+    </div>
+    <div class="bar-wrap" style="text-align:right">
+      <div class="bar-label">Letras: <span id="progNum">0/0</span></div>
+      <div class="bar-track"><div class="bar-fill" id="progressFill"></div></div>
+    </div>
+  </div>
+
+  <!-- Mobile controls -->
+  <div id="mobileCtrl">
+    <div class="mctrl-btn" id="btnLeft">⬅️</div>
+    <div style="font-size:14px;color:rgba(255,255,255,0.6)">MOVER</div>
+    <div class="mctrl-btn" id="btnRight">➡️</div>
+  </div>
+
+  <!-- ===== ELEMENTOS DEL MODO VERSUS ===== -->
+  <div class="vs-divider" style="display:none"></div>
+
+  <div id="vsTopHud" style="display:none">
+    <div class="vs-side-info p1">
+      <div class="vsi-name">🅿1 <span id="vsP1Emoji">🐶</span></div>
+      <div class="vsi-stats"><span id="vsP1Score">0</span> ⭐ · <span id="vsP1Lives">❤️❤️❤️</span></div>
+    </div>
+    <div id="vsTugBar">
+      <div id="vsTugFill"></div>
+      <div class="vstug-center"></div>
+    </div>
+    <div class="vs-side-info p2">
+      <div class="vsi-name"><span id="vsP2Emoji">🦊</span> 🅿2</div>
+      <div class="vsi-stats"><span id="vsP2Score">0</span> ⭐ · <span id="vsP2Lives">❤️❤️❤️</span></div>
+    </div>
+  </div>
+
+  <div class="vs-wordbox p1" id="vsWordP1" style="display:none">CASA</div>
+  <div class="vs-wordbox p2" id="vsWordP2" style="display:none">CASA</div>
+
+  <div class="vs-fog p1" id="vsFogP1"></div>
+  <div class="vs-fog p2" id="vsFogP2"></div>
+
+  <div class="vs-power-msg p1" id="vsPowerMsgP1"></div>
+  <div class="vs-power-msg p2" id="vsPowerMsgP2"></div>
+
+  <div class="vs-powerslot p1 empty" id="vsPowerP1" style="display:none" onclick="usePowerUp(1)">
+    <span id="vsPowerP1Icon"></span>
+    <div class="pwr-key">S</div>
+  </div>
+  <div class="vs-powerslot p2 empty" id="vsPowerP2" style="display:none" onclick="usePowerUp(2)">
+    <span id="vsPowerP2Icon"></span>
+    <div class="pwr-key">↓</div>
+  </div>
+
+  <div id="vsMobileCtrl" style="display:none">
+    <div class="vs-side-ctrl">
+      <div class="vs-mb p1-ctrl" id="vsBtnP1Left">⬅️</div>
+      <div class="vs-mb p1-ctrl" id="vsBtnP1Right">➡️</div>
+    </div>
+    <div class="vs-side-ctrl">
+      <div class="vs-mb p2-ctrl" id="vsBtnP2Left">⬅️</div>
+      <div class="vs-mb p2-ctrl" id="vsBtnP2Right">➡️</div>
+    </div>
+  </div>
+
+  <!-- ===== ELEMENTOS DEL MODO COOPERATIVO ===== -->
+  <div id="coopHud" style="display:none">
+    <div class="coop-side p1">
+      <div class="cs-name">🅿1 <span id="coopP1Emoji">🐶</span></div>
+      <div class="cs-stats"><span id="coopP1Score">0</span>⭐ · 🔥<span id="coopP1Combo">0</span></div>
+    </div>
+    <div id="coopCenter">
+      <div class="cc-team">🤝 EQUIPO: <span id="coopTeamScore">0</span></div>
+      <div class="cc-lives" id="coopLives">❤️❤️❤️❤️❤️</div>
+    </div>
+    <div class="coop-side p2">
+      <div class="cs-name"><span id="coopP2Emoji">🦊</span> 🅿2</div>
+      <div class="cs-stats">🔥<span id="coopP2Combo">0</span> · <span id="coopP2Score">0</span>⭐</div>
+    </div>
+  </div>
+
+  <div id="coopBottomHud" style="display:none">
+    <div class="coop-bar-wrap">
+      <div class="coop-bar-label">🔥 P1: <span id="coopP1ComboNum">0</span></div>
+      <div class="coop-bar-track"><div class="coop-bar-fill p1" id="coopP1ComboFill"></div></div>
+    </div>
+    <div class="coop-progress">
+      <div class="cp-label">Palabra</div>
+      <div class="cp-num" id="coopProgNum">0/0</div>
+    </div>
+    <div class="coop-bar-wrap" style="text-align:right">
+      <div class="coop-bar-label">🔥 P2: <span id="coopP2ComboNum">0</span></div>
+      <div class="coop-bar-track"><div class="coop-bar-fill p2" id="coopP2ComboFill"></div></div>
+    </div>
+  </div>
+
+  <div id="coopSynergy">⚡ ¡SINERGIA! ⚡</div>
+  <svg id="coopSyncLine" width="100%" height="100%" style="position:absolute;top:0;left:0">
+    <line x1="0" y1="0" x2="0" y2="0" stroke="#ffd600" stroke-width="4" stroke-dasharray="8 4" stroke-linecap="round" />
+  </svg>
+
+  <div id="coopMobileCtrl" style="display:none">
+    <div class="coop-side-ctrl">
+      <div class="coop-mb p1-ctrl" id="coopBtnP1Left">⬅️</div>
+      <div class="coop-mb p1-ctrl" id="coopBtnP1Right">➡️</div>
+    </div>
+    <div class="coop-side-ctrl">
+      <div class="coop-mb p2-ctrl" id="coopBtnP2Left">⬅️</div>
+      <div class="coop-mb p2-ctrl" id="coopBtnP2Right">➡️</div>
+    </div>
+  </div>
+
+  <!-- Floating messages -->
+  <div id="floatMsg"></div>
+  <div id="logroToast"></div>
+  <div id="wordFlash"><div class="wf-txt">¡PALABRA!</div></div>
+  <div id="lvlFlash">
+    <div class="lf-level">¡NIVEL <span id="lvlNum">2</span>!</div>
+    <div class="lf-avatar" id="lvlAvatar">🐶</div>
+    <div class="lf-theme" id="lvlTheme">Nuevo mundo desbloqueado</div>
+  </div>
+  <div id="speedFlash">⚡ ¡MÁS RÁPIDO!</div>
+
+  <!-- ===== MENU (pantalla de carga inicial) ===== -->
+  <div class="panel" id="menuPanel">
+    <div class="big-title">🌟 Cazador<br>de Letras</div>
+    <div class="sub-text">¡Elige tu modo de juego!</div>
+    <div class="mode-cards">
+      <div class="mode-card mc-solo" onclick="selectMode('solo')">
+        <div class="mc-icon">🧒</div>
+        <div class="mc-name">Solitario</div>
+        <div class="mc-sub">Tu aventura<br>contra el reloj</div>
+      </div>
+      <div class="mode-card mc-coop" onclick="selectMode('coop')">
+        <div class="mc-badge">NUEVO</div>
+        <div class="mc-icon">🤝</div>
+        <div class="mc-name">Cooperativo</div>
+        <div class="mc-sub">2 jugadores<br>misma palabra</div>
+      </div>
+      <div class="mode-card mc-versus" onclick="selectMode('versus')">
+        <div class="mc-badge">NUEVO</div>
+        <div class="mc-icon">⚔️</div>
+        <div class="mc-name">Versus</div>
+        <div class="mc-sub">2 jugadores<br>pantalla dividida</div>
+      </div>
+    </div>
+    <div style="margin-top:14px;display:flex;gap:6px;flex-wrap:wrap;justify-content:center" id="soloDiffRow">
+      <!-- difficulty buttons appear after selecting solo -->
+    </div>
+  </div>
+
+  <!-- ===== SETUP COOPERATIVO ===== -->
+  <div class="panel hidden" id="coopSetupPanel">
+    <div class="vs-setup-wrap">
+      <div class="vs-setup-title">🤝 Jugar en Equipo</div>
+      <div class="vs-setup-subtitle" style="color:#a5f5cc">¡Dos amigos, una misión!</div>
+
+      <!-- PASO 1: Personajes -->
+      <div class="vs-step" style="border-color:rgba(105,240,174,0.4)">
+        <div class="vs-step-num">1</div>
+        <div class="vs-step-title">Elijan personajes</div>
+        <div class="vs-pick-row">
+          <div class="vs-pick-card p1" style="border-color:#69f0ae;box-shadow:0 0 14px rgba(105,240,174,0.4)">
+            <div class="vs-pick-label" style="color:#a5f5cc">JUGADOR 1</div>
+            <div class="vs-pick-big" id="coopP1Big">🐶</div>
+            <div class="vs-pick-name" id="coopP1Name">Perrito</div>
+            <div class="vs-pick-arrows">
+              <button class="vs-arrow-btn" onclick="cycleCoopSkin(1,-1)">⬅️</button>
+              <button class="vs-arrow-btn" onclick="cycleCoopSkin(1,1)">➡️</button>
+            </div>
+          </div>
+
+          <div class="vs-pick-vs" style="color:#69f0ae;text-shadow:2px 2px 0 #1b5e20">+</div>
+
+          <div class="vs-pick-card p2" style="border-color:#40c4ff;box-shadow:0 0 14px rgba(64,196,255,0.4)">
+            <div class="vs-pick-label" style="color:#81d4fa">JUGADOR 2</div>
+            <div class="vs-pick-big" id="coopP2Big">🦊</div>
+            <div class="vs-pick-name" id="coopP2Name">Zorrito</div>
+            <div class="vs-pick-arrows">
+              <button class="vs-arrow-btn" onclick="cycleCoopSkin(2,-1)">⬅️</button>
+              <button class="vs-arrow-btn" onclick="cycleCoopSkin(2,1)">➡️</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PASO 2: ¿Cuántas palabras? -->
+      <div class="vs-step" style="border-color:rgba(105,240,174,0.4)">
+        <div class="vs-step-num">2</div>
+        <div class="vs-step-title">¿Cuántas palabras formarán?</div>
+        <div class="vs-goal-row" id="coopGoalRow">
+          <div class="vs-goal-card active" data-cg="words3" onclick="setCoopGoal('words3', this)">
+            <div class="vgc-icon">🏁</div>
+            <div class="vgc-num">3</div>
+            <div class="vgc-lbl">PALABRAS</div>
+          </div>
+          <div class="vs-goal-card" data-cg="words5" onclick="setCoopGoal('words5', this)">
+            <div class="vgc-icon">🏁</div>
+            <div class="vgc-num">5</div>
+            <div class="vgc-lbl">PALABRAS</div>
+          </div>
+          <div class="vs-goal-card" data-cg="words8" onclick="setCoopGoal('words8', this)">
+            <div class="vgc-icon">🏁</div>
+            <div class="vgc-num">8</div>
+            <div class="vgc-lbl">PALABRAS</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Reglas y controles compactos -->
+      <div class="vs-rules-bar" style="border-color:rgba(105,240,174,0.35)">
+        <div class="vs-rule-mini">⚡ <b>¡Atrapen letras juntos</b> y ganan puntos extra!</div>
+        <div class="vs-rule-mini">🅿1 <span class="vs-key">A</span><span class="vs-key">D</span> · 🅿2 <span class="vs-key">←</span><span class="vs-key">→</span></div>
+      </div>
+
+      <div class="btn-row" style="margin-top:4px">
+        <button class="btn btn-red"   onclick="backToMenu()">⬅️ Atrás</button>
+        <button class="btn btn-green" onclick="startCoop()" style="font-size:clamp(18px,3vw,26px);padding:14px 36px">🤝 ¡A jugar!</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== VICTORIA COOPERATIVA ===== -->
+  <div class="panel hidden" id="coopWinPanel">
+    <div class="coop-win-emojis">
+      <span id="coopWinE1">🐶</span>
+      <span class="cwe-plus">+</span>
+      <span id="coopWinE2">🦊</span>
+    </div>
+    <div class="coop-win-title" id="coopWinTitle">¡EQUIPO IMPARABLE!</div>
+    <div class="coop-win-stats">
+      🏆 <b><span id="coopWinTotal">0</span></b> puntos · <b><span id="coopWinWords">0</span></b> palabras<br>
+      ⚡ <b><span id="coopWinSynergy">0</span></b> sinergias · 🔥 mejor combo: <b><span id="coopWinMaxCombo">0</span></b>
+    </div>
+    <div class="btn-row" style="margin-top:10px">
+      <button class="btn btn-green"  onclick="startCoop()" style="font-size:clamp(18px,3.5vw,28px);padding:14px 36px">🔄 Otra vez</button>
+      <button class="btn btn-yellow" onclick="coopToMenu()">🏠 Menú</button>
+    </div>
+  </div>
+
+  <!-- ===== SETUP VERSUS ===== -->
+  <div class="panel hidden" id="vsSetupPanel">
+    <div class="vs-setup-wrap">
+      <div class="vs-setup-title">⚔️ Pelea de Letras</div>
+      <div class="vs-setup-subtitle">¡Dos jugadores, uno gana!</div>
+
+      <!-- PASO 1: Personajes -->
+      <div class="vs-step">
+        <div class="vs-step-num">1</div>
+        <div class="vs-step-title">Elijan personajes</div>
+        <div class="vs-pick-row">
+          <div class="vs-pick-card p1">
+            <div class="vs-pick-label">JUGADOR 1</div>
+            <div class="vs-pick-big" id="vsP1Big">🐶</div>
+            <div class="vs-pick-name" id="vsP1Name">Perrito</div>
+            <div class="vs-pick-arrows">
+              <button class="vs-arrow-btn" onclick="cycleVsSkin(1,-1)">⬅️</button>
+              <button class="vs-arrow-btn" onclick="cycleVsSkin(1,1)">➡️</button>
+            </div>
+          </div>
+
+          <div class="vs-pick-vs">VS</div>
+
+          <div class="vs-pick-card p2">
+            <div class="vs-pick-label">JUGADOR 2</div>
+            <div class="vs-pick-big" id="vsP2Big">🦊</div>
+            <div class="vs-pick-name" id="vsP2Name">Zorrito</div>
+            <div class="vs-pick-arrows">
+              <button class="vs-arrow-btn" onclick="cycleVsSkin(2,-1)">⬅️</button>
+              <button class="vs-arrow-btn" onclick="cycleVsSkin(2,1)">➡️</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PASO 2: ¿Cómo ganar? -->
+      <div class="vs-step">
+        <div class="vs-step-num">2</div>
+        <div class="vs-step-title">¿Cómo se gana?</div>
+        <div class="vs-goal-row">
+          <div class="vs-goal-card active" data-wc="words3" onclick="setVsWinCond('words3', this)">
+            <div class="vgc-icon">🏁</div>
+            <div class="vgc-num">3</div>
+            <div class="vgc-lbl">palabras</div>
+          </div>
+          <div class="vs-goal-card" data-wc="words5" onclick="setVsWinCond('words5', this)">
+            <div class="vgc-icon">🏁</div>
+            <div class="vgc-num">5</div>
+            <div class="vgc-lbl">palabras</div>
+          </div>
+          <div class="vs-goal-card" data-wc="lives" onclick="setVsWinCond('lives', this)">
+            <div class="vgc-icon">💀</div>
+            <div class="vgc-num" style="font-size:22px;line-height:1.5">último</div>
+            <div class="vgc-lbl">en pie</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Reglas en una sola línea con poderes -->
+      <div class="vs-rules-bar">
+        <div class="vs-rule-mini">⚡ <b>Atrapen power-ups</b> para molestar al rival</div>
+        <div class="vs-rule-mini">🅿1 <span class="vs-key">A</span><span class="vs-key">D</span> <span class="vs-key">S</span> · 🅿2 <span class="vs-key">←</span><span class="vs-key">→</span> <span class="vs-key">↓</span></div>
+      </div>
+
+      <div class="btn-row" style="margin-top:4px">
+        <button class="btn btn-red"   onclick="backToMenu()">⬅️ Atrás</button>
+        <button class="btn btn-green" onclick="startVersus()" style="font-size:clamp(18px,3vw,26px);padding:14px 36px">⚔️ ¡Pelear!</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== VICTORIA VERSUS ===== -->
+  <div class="panel hidden" id="vsWinPanel">
+    <div class="vs-win-emoji" id="vsWinEmoji">🏆</div>
+    <div class="vs-win-title" id="vsWinTitle">¡Ganó P1!</div>
+    <div class="vs-win-sub" id="vsWinSub">Forma de victoria</div>
+    <div class="vs-win-scoreline">
+      <div class="ws-p1"><span id="vsWinE1">🐶</span> <span id="vsWinS1">0</span></div>
+      <div class="ws-sep">—</div>
+      <div class="ws-p2"><span id="vsWinE2">🦊</span> <span id="vsWinS2">0</span></div>
+    </div>
+    <div class="btn-row" style="margin-top:10px">
+      <button class="btn btn-green"  onclick="startVersus()" style="font-size:clamp(18px,3.5vw,28px);padding:14px 36px">🔄 Revancha</button>
+      <button class="btn btn-yellow" onclick="vsToMenu()">🏠 Menú</button>
+    </div>
+  </div>
+
+  <!-- ===== PAUSE ===== -->
+  <div class="panel hidden" id="pausePanel">
+    <div class="big-title">⏸️ Pausa</div>
+    <div class="btn-row" style="margin-top:16px">
+      <button class="btn btn-green"  onclick="resumeGame()">▶️ Continuar</button>
+      <button class="btn btn-yellow" onclick="restartGame()">🔄 Reiniciar</button>
+      <button class="btn btn-red"    onclick="goMenu()">🏠 Menú</button>
+    </div>
+  </div>
+
+  <!-- ===== GAME OVER ===== -->
+  <div class="panel hidden" id="gameOverPanel">
+    <div id="goContent">
+      <div id="goTitleText">¡Fin del juego!</div>
+      <div class="btn-row" style="margin-top:10px">
+        <button class="btn btn-green" id="btnReplay" onclick="restartGame()">🔄 Volver a jugar</button>
+        <button class="btn btn-yellow" onclick="goMenu()">🏠 Menú</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== COLLECTION ===== -->
+  <div class="panel hidden" id="collPanel">
+    <div id="collTopBar">
+      <div class="big-title" style="font-size:clamp(26px,5vw,44px);margin:0">🏆 Colección</div>
+      <button class="btn btn-red" style="margin:0;padding:8px 20px;font-size:16px" onclick="closeCollection()">✖ Cerrar</button>
+    </div>
+    <div class="coll-inner">
+      <div class="coll-section">
+        <h3>🎭 Personajes</h3>
+        <div class="skin-grid" id="collSkins"></div>
+      </div>
+      <div class="coll-section">
+        <h3>🌍 Fondos de mundo</h3>
+        <div class="theme-grid" id="collThemes"></div>
+      </div>
+      <div class="coll-section">
+        <h3>🏅 Logros</h3>
+        <div class="badge-grid" id="collLogros"></div>
+      </div>
+      <div class="coll-section">
+        <h3>⚡ Perks <span style="font-family:'Nunito';font-size:13px;opacity:0.6">(click para activar/desactivar)</span></h3>
+        <div class="badge-grid" id="collPerks"></div>
+      </div>
+      <div class="coll-section">
+        <h3>🎁 Recompensas obtenidas</h3>
+        <div class="recomp-log" id="collRecomp"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== PANTALLA DE INICIO CON AUDIO AUTOMÁTICO ===== -->
+  <div id="introScreen">
+    <div class="intro-hero">🌟</div>
+    <div class="intro-title">Cazador<br>de Letras</div>
+    <div class="intro-sub">¡Mueve al personaje y atrapa las letras para formar palabras!</div>
+    <button class="intro-play-btn" id="introPlayBtn" onclick="launchWithGuide()">
+      <span class="btn-icon">🎧</span>
+      <span>¡Empezar a jugar!</span>
+    </button>
+  </div>
+
+  <!-- ===== BARRA NARRADORA DE VOZ ===== -->
+  <div id="voiceBar">
+    <div class="vb-inner">
+      <div class="vb-waves">
+        <span></span><span></span><span></span><span></span><span></span>
+      </div>
+      <div class="vb-text" id="vbText">…</div>
+      <button class="vb-skip" onclick="skipStep()">Saltar ⏭</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+let guiaActiva  = false;
+let guiaPaso    = 0;
+let guiaTimer   = null;
+let guiaUtter   = null;
+
+/* ════════════════════════════════════════════════════
+   CANVAS SETUP
+════════════════════════════════════════════════════ */
+const wrap   = document.getElementById('gameWrap');
+const canvas = document.getElementById('gameCanvas');
+const ctx    = canvas.getContext('2d');
+
+function resizeCanvas() {
+  const r = wrap.getBoundingClientRect();
+  canvas.width  = r.width;
+  canvas.height = r.height;
+}
+resizeCanvas();
+window.addEventListener('resize', resizeCanvas);
+
+/* ════════════════════════════════════════════════════
+   DATA – THEMES
+════════════════════════════════════════════════════ */
+const THEMES = [
+  { name:'☀️ Día',      unlockLvl:1, skyTop:'#00c6fb', skyBot:'#a8edfe', groundTop:'#66bb6a', groundBot:'#388e3c', groundLine:'#a5d6a7', decorations:['🌿','🌱','🌾','🌺','🌻'] },
+  { name:'🌅 Atardecer', unlockLvl:2, skyTop:'#ff7043', skyBot:'#ffcc80', groundTop:'#f9a825', groundBot:'#e65100', groundLine:'#ffe082', decorations:['🌵','🌴','🏜️','🌺','🌾'] },
+  { name:'🌙 Noche',     unlockLvl:3, skyTop:'#0d0d2b', skyBot:'#1a237e', groundTop:'#1a237e', groundBot:'#0d0d2b', groundLine:'#7c4dff', decorations:['🌙','⭐','🌑','✨','🦉'] },
+  { name:'🌲 Bosque',    unlockLvl:4, skyTop:'#1b5e20', skyBot:'#2e7d32', groundTop:'#2e7d32', groundBot:'#1b5e20', groundLine:'#69f0ae', decorations:['🌲','🌿','🍄','🌱','🌳'] },
+  { name:'❄️ Hielo',     unlockLvl:5, skyTop:'#b3e5fc', skyBot:'#e1f5fe', groundTop:'#80deea', groundBot:'#00bcd4', groundLine:'#e0f7fa', decorations:['❄️','⛄','🌨️','🧊','🌬️'] },
+  { name:'🌋 Volcán',    unlockLvl:6, skyTop:'#4a0000', skyBot:'#b71c1c', groundTop:'#bf360c', groundBot:'#4a0000', groundLine:'#ff6d00', decorations:['🌋','🔥','🪨','💨','🔴'] },
+];
+
+/* ════════════════════════════════════════════════════
+   DATA – SKINS
+════════════════════════════════════════════════════ */
+const SKINS = [
+  { emoji:'🐶', name:'Perrito',   unlockLvl:1 },
+  { emoji:'🦊', name:'Zorrito',   unlockLvl:2 },
+  { emoji:'🐸', name:'Ranita',    unlockLvl:3 },
+  { emoji:'🐱', name:'Gatito',    unlockLvl:4 },
+  { emoji:'🐼', name:'Panda',     unlockLvl:5 },
+  { emoji:'🦄', name:'Unicornio', unlockLvl:6 },
+  { emoji:'🐲', name:'Dragón',    unlockLvl:7 },
+  { emoji:'🚀', name:'Cohete',    unlockLvl:8 },
+];
+
+/* ════════════════════════════════════════════════════
+   DATA – WORDS
+════════════════════════════════════════════════════ */
+const WORDS = {
+  1: {
+    list:['OCA','PEZ','OSO','SOL','LUZ','MAR','PAN','PATO','GATO','CASA','LUNA','MESA','BOCA','MANO','NUBE','TAZA','ROCA','DEDO','PALA','RÍO'],
+    hints:{'OCA':'🪿 Ave de agua','PEZ':'🐟 Nada en el río','OSO':'🐻 Animal grande','SOL':'☀️ Calienta la tierra','LUZ':'💡 Alumbra todo','MAR':'🌊 Agua salada','PAN':'🍞 Para comer','PATO':'🦆 Dice cuac','GATO':'🐱 Hace miau','CASA':'🏠 Donde vives','LUNA':'🌙 Sale de noche','MESA':'🪑 Poner cosas encima','BOCA':'👄 Para hablar','MANO':'🖐️ Tiene 5 dedos','NUBE':'☁️ Flota en el cielo','TAZA':'☕ Para tomar','ROCA':'🪨 Muy pesada','DEDO':'☝️ Parte de la mano','PALA':'🪣 Para cavar','RÍO':'💧 Agua que corre'}
+  },
+  2: {
+    list:['ÁRBOL','PLAYA','CIELO','FUEGO','PERRO','LIBRO','FLOR','LECHE','QUESO','DULCE','TIGRE','AVIÓN','CAMPO','VERDE','ROJO','NOCHE','NIÑO','NIÑA','RANA','PUMA'],
+    hints:{'ÁRBOL':'🌳 Tiene ramas','PLAYA':'🏖️ Arena y mar','CIELO':'🌤️ Arriba de todo','FUEGO':'🔥 Quema y calienta','PERRO':'🐶 Dice guau','LIBRO':'📚 Para leer','FLOR':'🌸 Huele rico','LECHE':'🥛 Bebida blanca','QUESO':'🧀 De la vaca','DULCE':'🍬 Sabe a azúcar','TIGRE':'🐯 Tiene rayas','AVIÓN':'✈️ Vuela en el cielo','CAMPO':'🌾 Zona rural','VERDE':'🟢 Color de hierba','ROJO':'🔴 Color del fuego','NOCHE':'🌙 Cuando oscurece','NIÑO':'👦 Persona pequeña','NIÑA':'👧 Persona pequeña','RANA':'🐸 Salta mucho','PUMA':'🐆 Felino veloz'}
+  },
+  3: {
+    list:['ESCUELA','MARIPOSA','VOLCÁN','PLANETA','OCÉANO','FAMILIA','CANCIÓN','ESTRELLA','MONTAÑA','DRAGÓN','CASTILLO','MÚSICA','JARDÍN','COHETE','TORTUGA','FANTASMA','COLIBRÍ','AMIGOS','PALOMA','TRUENO'],
+    hints:{'ESCUELA':'🏫 Lugar de aprendizaje','MARIPOSA':'🦋 Vuela con alas','VOLCÁN':'🌋 Lanza lava','PLANETA':'🪐 Esfera en el espacio','OCÉANO':'🌊 El mar más grande','FAMILIA':'👨‍👩‍👧 Tus seres queridos','CANCIÓN':'🎵 Para cantar','ESTRELLA':'⭐ Brilla de noche','MONTAÑA':'⛰️ Muy alta','DRAGÓN':'🐉 Escupe fuego','CASTILLO':'🏰 Donde viven reyes','MÚSICA':'🎶 Arte de sonidos','JARDÍN':'🌻 Lleno de flores','COHETE':'🚀 Va al espacio','TORTUGA':'🐢 Camina lento','FANTASMA':'👻 ¡Buuu!','COLIBRÍ':'🐦 Pájaro pequeñito','AMIGOS':'👫 Para jugar juntos','PALOMA':'🕊️ Ave blanca','TRUENO':'⚡ Sonido en tormenta'}
+  }
+};
+
+/* ════════════════════════════════════════════════════
+   DATA – LOGROS
+════════════════════════════════════════════════════ */
+const LOGROS = [
+  { id:'L1', icon:'⭐', name:'Primera letra',  desc:'Atrapa tu 1ª letra correcta',     cond:g=>g.totalLetters>=1 },
+  { id:'L2', icon:'🔥', name:'Racha x3',       desc:'3 letras seguidas sin fallar',    cond:g=>g.maxCombo>=3 },
+  { id:'L3', icon:'💥', name:'Racha x5',       desc:'5 letras seguidas sin fallar',    cond:g=>g.maxCombo>=5 },
+  { id:'L4', icon:'💫', name:'Racha x10',      desc:'10 letras seguidas sin fallar',   cond:g=>g.maxCombo>=10 },
+  { id:'L5', icon:'🎉', name:'Primera palabra',desc:'Completa tu primera palabra',     cond:g=>g.words>=1 },
+  { id:'L6', icon:'📚', name:'5 palabras',     desc:'Completa 5 palabras',             cond:g=>g.words>=5 },
+  { id:'L7', icon:'🏆', name:'10 palabras',    desc:'Completa 10 palabras',            cond:g=>g.words>=10 },
+  { id:'L8', icon:'💰', name:'100 puntos',     desc:'Consigue 100 puntos',             cond:g=>g.score>=100 },
+  { id:'L9', icon:'💎', name:'500 puntos',     desc:'Consigue 500 puntos',             cond:g=>g.score>=500 },
+  { id:'L10',icon:'👑', name:'1000 puntos',    desc:'Consigue 1000 puntos',            cond:g=>g.score>=1000 },
+  { id:'L11',icon:'🛡️',name:'Sin errores',    desc:'Completa una palabra sin fallar', cond:g=>g.perfectWord },
+  { id:'L12',icon:'🚀', name:'Nivel 3',        desc:'Llega al nivel 3',                cond:g=>g.level>=3 },
+  { id:'L13',icon:'🌟', name:'Nivel 5',        desc:'Llega al nivel 5',                cond:g=>g.level>=5 },
+];
+
+/* ════════════════════════════════════════════════════
+   DATA – PERKS
+════════════════════════════════════════════════════ */
+const PERKS_BASE = [
+  { id:'P1', icon:'💚', name:'Vida Extra',      desc:'Empieza con +1 corazón',             unlockBy:'L5', active:false },
+  { id:'P2', icon:'🐢', name:'Inicio Lento',    desc:'Velocidad inicial reducida 15%',     unlockBy:'L2', active:false },
+  { id:'P3', icon:'🔍', name:'Pistas Siempre',  desc:'Letras correctas siempre en verde',  unlockBy:'L6', active:false },
+  { id:'P4', icon:'⏱️', name:'Más Tiempo',      desc:'Letras caen 15% más lento',          unlockBy:'L8', active:false },
+  { id:'P5', icon:'🧲', name:'Imán de Letras',  desc:'Radio de colisión más grande',       unlockBy:'L7', active:false },
+  { id:'P6', icon:'🎯', name:'Combo Eterno',    desc:'El combo no se rompe al fallar',     unlockBy:'L11',active:false },
+];
+
+/* ════════════════════════════════════════════════════
+   PERSISTENT GLOBAL STATE (survives restarts)
+════════════════════════════════════════════════════ */
+let global = {
+  earned:    new Set(),   // logro ids
+  perks:     PERKS_BASE.map(p=>({...p})),
+  recompLog: [],
+  manualSkin:  0,
+  manualTheme: 0,
+};
+
+/* ════════════════════════════════════════════════════
+   GAME STATE
+════════════════════════════════════════════════════ */
+let G = {};  // live game state
+
+function buildState(diff) {
+  const extraLife = global.perks.find(p=>p.id==='P1')?.active ? 1 : 0;
+  const slowStart = global.perks.find(p=>p.id==='P2')?.active ? 0.85 : 1.0;
+  const baseLives = diff===1?5 : diff===2?4 : 3;
+  const baseSpeed = (diff===1?1.9 : diff===2?2.7 : 3.7) * slowStart;
+  return {
+    running:   false,
+    paused:    false,
+    diff,
+    score:     0,
+    lives:     baseLives + extraLife,
+    maxLives:  baseLives + extraLife,
+    level:     1,
+    themeIdx:  0,
+    skinIdx:   0,
+    px:        200,        // player X position (pixels)
+    pDir:      0,          // -1 left, 0 still, 1 right
+    speed:     baseSpeed,
+    baseSpeed,
+    spawnInterval: diff===1?1400 : diff===2?1100 : 830,
+    spawnTimer:    null,
+    word:      '',
+    collected: new Set(),
+    letters:   [],         // falling letter objects
+    combo:     0,
+    maxCombo:  0,
+    words:     0,
+    totalLetters: 0,
+    perfectWord:  false,
+    wordFailed:   false,
+    earnedThisSession: new Set(),
+    startSkinIdx: 0,
+    wordList:  [],
+    wordIdx:   0,
+    goodRatio: diff===1?0.58 : diff===2?0.46 : 0.36,
+    decors:    [],         // ground decoration positions
+    clouds:    [],         // cloud positions for canvas
+  };
+}
+
+/* ════════════════════════════════════════════════════
+   AUDIO ENGINE  (Web Audio API — no files needed)
+════════════════════════════════════════════════════ */
+let AC, masterG, musicG;
+function initAudio() {
+  try {
+    AC = new (window.AudioContext || window.webkitAudioContext)();
+    masterG = AC.createGain(); masterG.gain.value = 0.5; masterG.connect(AC.destination);
+    musicG  = AC.createGain(); musicG.gain.value  = 0.18; musicG.connect(AC.destination);
+  } catch(e) { console.warn('Audio not available'); }
+}
+function unlockAudio() {
+  if (!AC) initAudio();
+  if (AC && AC.state === 'suspended') AC.resume();
+}
+
+function tone(freq, type='sine', dur=0.15, vol=0.35, when=0) {
+  if (!AC) return;
+  try {
+    const o=AC.createOscillator(), g=AC.createGain();
+    o.type=type; o.frequency.value=freq;
+    const t=AC.currentTime+when;
+    g.gain.setValueAtTime(vol,t);
+    g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+    o.connect(g); g.connect(masterG);
+    o.start(t); o.stop(t+dur+0.02);
+  } catch(e){}
+}
+
+function sfxCollect(){ tone(440,'square',0.07,0.28); tone(660,'square',0.1,0.22,0.05); tone(880,'sine',0.12,0.18,0.1); }
+function sfxWrong()  { tone(200,'sawtooth',0.17,0.38); tone(150,'sawtooth',0.18,0.3,0.09); }
+function sfxWord()   { [523,659,784,1047].forEach((f,i)=>tone(f,'sine',0.17,0.42,i*0.09)); setTimeout(()=>tone(1568,'sine',0.3,0.5),430); }
+function sfxLevel()  { [392,523,659,784,1047,1319].forEach((f,i)=>tone(f,'triangle',0.18,0.46,i*0.07)); }
+function sfxLogro()  { [659,784,1047,784,1047,1319].forEach((f,i)=>tone(f,'square',0.14,0.38,i*0.06)); }
+function sfxSpeed()  { [330,440,550,660,880].forEach((f,i)=>tone(f,'sawtooth',0.12,0.35,i*0.045)); }
+function sfxGameOver(){ [220,196,165,147].forEach((f,i)=>tone(f,'sawtooth',0.28,0.42,i*0.17)); }
+
+/* ── music ── */
+let musicEnabled = true;
+let musicTimer   = null;
+let musicOn      = false;
+let musicPhase   = 0;
+let musicNote    = 0;
+
+const MUSIC_PATTERNS = [
+  [[262,330,392,330,262,196,220,262],[294,370,440,370,294,220,247,294]],  // slow
+  [[392,494,587,494,392,330,370,392],[440,554,659,554,440,370,415,440]],  // med
+  [[523,659,784,659,523,440,494,523],[587,740,880,740,587,494,554,587]],  // fast
+];
+
+function startMusic(speed=0) {
+  stopMusic();
+  if (!AC || !musicEnabled) return;
+  musicOn = true;
+  const pats = MUSIC_PATTERNS[Math.min(speed, 2)];
+  const bpm  = [210,155,115][Math.min(speed,2)];
+  function tick() {
+    if (!musicOn) return;
+    const seq = pats[musicPhase % pats.length];
+    const n   = seq[musicNote % seq.length];
+    try {
+      const o=AC.createOscillator(), g=AC.createGain();
+      o.type='square'; o.frequency.value=n;
+      g.gain.setValueAtTime(0.1, AC.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.0001, AC.currentTime+(bpm/1000)*0.75);
+      o.connect(g); g.connect(musicG);
+      o.start(AC.currentTime); o.stop(AC.currentTime+bpm/1000);
+    } catch(e) {}
+    musicNote++;
+    if (musicNote % seq.length === 0) musicPhase++;
+    musicTimer = setTimeout(tick, bpm);
+  }
+  tick();
+}
+function stopMusic() { musicOn=false; if(musicTimer) clearTimeout(musicTimer); }
+function toggleMusic() {
+  musicEnabled = !musicEnabled;
+  document.getElementById('btnMusic').textContent = musicEnabled ? '🎵' : '🔇';
+  if (!musicEnabled) stopMusic();
+  else if (G.running && !G.paused) startMusic(musicSpeedForLevel(G.level));
+}
+function musicSpeedForLevel(lvl) { return lvl>=5?2 : lvl>=3?1 : 0; }
+
+/* ════════════════════════════════════════════════════
+   CANVAS DRAWING
+════════════════════════════════════════════════════ */
+const GROUND_H = 74;
+
+function getTheme(idx) { return THEMES[Math.max(0, Math.min(idx, THEMES.length-1))]; }
+function getSkin(idx)  { return SKINS[Math.max(0, Math.min(idx, SKINS.length-1))]; }
+
+function drawBackground() {
+  const W=canvas.width, H=canvas.height;
+  const th = getTheme(G.themeIdx);
+  // Sky gradient
+  const sky = ctx.createLinearGradient(0,0,0,H);
+  sky.addColorStop(0,   th.skyTop);
+  sky.addColorStop(0.7, th.skyBot);
+  sky.addColorStop(1,   th.groundTop);
+  ctx.fillStyle = sky;
+  ctx.fillRect(0,0,W,H);
+}
+
+function drawClouds() {
+  ctx.fillStyle = 'rgba(255,255,255,0.82)';
+  for (const c of G.clouds) {
+    ctx.beginPath();
+    ctx.ellipse(c.x, c.y, c.w, c.h, 0, 0, Math.PI*2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(c.x - c.w*0.38, c.y + c.h*0.1, c.w*0.62, c.h*0.82, 0, 0, Math.PI*2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(c.x + c.w*0.38, c.y + c.h*0.15, c.w*0.58, c.h*0.76, 0, 0, Math.PI*2);
+    ctx.fill();
+  }
+}
+
+function drawGround() {
+  const W=canvas.width, H=canvas.height;
+  const th = getTheme(G.themeIdx);
+  const grd = ctx.createLinearGradient(0,H-GROUND_H,0,H);
+  grd.addColorStop(0, th.groundTop);
+  grd.addColorStop(1, th.groundBot);
+  ctx.fillStyle = grd;
+  ctx.fillRect(0, H-GROUND_H, W, GROUND_H);
+  ctx.strokeStyle = th.groundLine;
+  ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(0, H-GROUND_H); ctx.lineTo(W, H-GROUND_H); ctx.stroke();
+}
+
+function drawDecorations() {
+  const H = canvas.height;
+  ctx.font = '26px serif';
+  ctx.textBaseline = 'bottom';
+  for (const d of G.decors) {
+    ctx.fillText(d.emoji, d.x, H - GROUND_H - 2);
+  }
+}
+
+function drawLetters() {
+  for (const lt of G.letters) {
+    // Box
+    const rx = lt.x - 1, ry = lt.y - 1;
+    const r = 12;
+    ctx.fillStyle   = lt.isGood ? '#e8f5e9' : lt.isBad ? '#fff3f3' : '#f0f8ff';
+    ctx.strokeStyle = lt.isGood ? '#4caf50' : lt.isBad ? '#ef5350' : '#0288d1';
+    ctx.lineWidth   = 3;
+    roundRect(rx, ry, 58, 58, r);
+    ctx.fill(); ctx.stroke();
+
+    // Shadow inside bottom
+    ctx.fillStyle = 'rgba(0,0,0,0.08)';
+    roundRect(rx, ry+42, 58, 16, [0,0,r,r]);
+    ctx.fill();
+
+    // Letter
+    ctx.fillStyle    = lt.isGood ? '#2e7d32' : lt.isBad ? '#b71c1c' : '#01579b';
+    ctx.font         = 'bold 34px "Fredoka One", cursive';
+    ctx.textAlign    = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(lt.letter, lt.x+28, lt.y+28);
+  }
+}
+
+function drawPlayer() {
+  const H = canvas.height;
+  const py = H - GROUND_H - 72;
+  const skin = getSkin(G.skinIdx);
+  ctx.save();
+  if (playerRed) {
+    ctx.shadowColor = '#ff0000';
+    ctx.shadowBlur  = 22;
+  } else {
+    ctx.shadowColor = 'rgba(0,0,0,0.35)';
+    ctx.shadowBlur  = 8;
+  }
+  ctx.font         = '62px serif';
+  ctx.textAlign    = 'center';
+  ctx.textBaseline = 'bottom';
+  if (G.pDir < 0) {
+    ctx.translate(G.px + 34, 0);
+    ctx.scale(-1, 1);
+    ctx.fillText(skin.emoji, 0, py + 68);
+  } else {
+    ctx.fillText(skin.emoji, G.px + 34, py + 68);
+  }
+  ctx.restore();
+}
+
+function roundRect(x, y, w, h, r) {
+  if (typeof r === 'number') r = [r,r,r,r];
+  ctx.beginPath();
+  ctx.moveTo(x+r[0], y);
+  ctx.lineTo(x+w-r[1], y);
+  ctx.quadraticCurveTo(x+w, y, x+w, y+r[1]);
+  ctx.lineTo(x+w, y+h-r[2]);
+  ctx.quadraticCurveTo(x+w, y+h, x+w-r[2], y+h);
+  ctx.lineTo(x+r[3], y+h);
+  ctx.quadraticCurveTo(x, y+h, x, y+h-r[3]);
+  ctx.lineTo(x, y+r[0]);
+  ctx.quadraticCurveTo(x, y, x+r[0], y);
+  ctx.closePath();
+}
+
+function render() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  drawBackground();
+  drawClouds();
+  drawGround();
+  drawDecorations();
+  drawLetters();
+  drawPlayer();
+}
+
+/* ════════════════════════════════════════════════════
+   CLOUD ANIMATION
+════════════════════════════════════════════════════ */
+function buildClouds() {
+  G.clouds = [];
+  for (let i=0; i<5; i++) {
+    G.clouds.push({
+      x:   Math.random() * canvas.width,
+      y:   30 + Math.random() * (canvas.height * 0.35),
+      w:   55 + Math.random() * 80,
+      h:   18 + Math.random() * 22,
+      spd: 0.18 + Math.random() * 0.28,
+    });
+  }
+}
+function buildDecors() {
+  const th = getTheme(G.themeIdx);
+  G.decors = [];
+  for (let i=0; i<10; i++) {
+    G.decors.push({
+      emoji: th.decorations[Math.floor(Math.random()*th.decorations.length)],
+      x: 10 + Math.random() * (canvas.width - 40),
+    });
+  }
+}
+function moveClouds() {
+  for (const c of G.clouds) {
+    c.x -= c.spd;
+    if (c.x + c.w < 0) c.x = canvas.width + c.w;
+  }
+}
+
+/* ════════════════════════════════════════════════════
+   WORD HELPERS
+════════════════════════════════════════════════════ */
+const ALL_LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').concat(['Á','É','Í','Ó','Ú','Ñ']);
+function uniqueLetters(w) { return [...new Set(w.split(''))]; }
+function shuffle(arr)     { return [...arr].sort(()=>Math.random()-0.5); }
+
+/* ════════════════════════════════════════════════════
+   SPAWN LETTER
+════════════════════════════════════════════════════ */
+function spawnLetter() {
+  if (!G.running || G.paused) return;
+  const needed = uniqueLetters(G.word).filter(l=>!G.collected.has(l));
+  let letter;
+  if (needed.length > 0 && Math.random() < G.goodRatio) {
+    letter = needed[Math.floor(Math.random()*needed.length)];
+  } else {
+    letter = ALL_LETTERS[Math.floor(Math.random()*ALL_LETTERS.length)];
+  }
+  const alwaysHint = global.perks.find(p=>p.id==='P3')?.active;
+  const isGood = needed.includes(letter);
+  const isBad  = !G.word.includes(letter);
+  G.letters.push({
+    letter,
+    x: 20 + Math.random() * (canvas.width - 80),
+    y: -70,
+    isGood: (G.diff===1 || alwaysHint) && isGood,
+    isBad,
+  });
+}
+
+/* ════════════════════════════════════════════════════
+   UPDATE – PHYSICS & COLLISION
+════════════════════════════════════════════════════ */
+const PLAYER_SPD = 9;
+function updateGame() {
+  if (!G.running || G.paused) return;
+
+  // Move clouds
+  moveClouds();
+
+  // Move player
+  if (keys.left)  { G.px = Math.max(10, G.px - PLAYER_SPD); G.pDir=-1; }
+  else if (keys.right) { G.px = Math.min(canvas.width-80, G.px + PLAYER_SPD); G.pDir=1; }
+  else { G.pDir=0; }
+
+  const W = canvas.width;
+  const H = canvas.height;
+  const magnetPerk = global.perks.find(p=>p.id==='P5')?.active;
+  const slowPerk   = global.perks.find(p=>p.id==='P4')?.active;
+  const spd        = G.speed * (slowPerk ? 0.85 : 1.0);
+  const collR      = magnetPerk ? 85 : 65;
+
+  // Player top Y
+  const plTop = H - GROUND_H - 72;
+  const plCX  = G.px + 34;
+
+  for (let i = G.letters.length-1; i >= 0; i--) {
+    const lt = G.letters[i];
+    lt.y += spd;
+
+    const ltCX = lt.x + 29;
+    const ltCY = lt.y + 29;
+
+    // Collision check
+    if (Math.abs(ltCX - plCX) < collR && ltCY > plTop - 20 && ltCY < plTop + 60) {
+      handleCollect(lt, i);
+      continue;
+    }
+
+    // Off bottom
+    if (lt.y > H + 10) {
+      const needed = uniqueLetters(G.word);
+      if (needed.includes(lt.letter) && !G.collected.has(lt.letter) && G.diff !== 1) {
+        loseLife('¡Letra escapó! -❤️');
+        if (!G.running) return;
+      }
+      G.letters.splice(i,1);
+    }
+  }
+}
+
+/* ════════════════════════════════════════════════════
+   COLLECT / HANDLE COLLISION
+════════════════════════════════════════════════════ */
+function handleCollect(lt, idx) {
+  G.letters.splice(idx, 1);
+
+  if (G.word.includes(lt.letter) && !G.collected.has(lt.letter)) {
+    // ✅ Correct letter (nueva)
+    G.collected.add(lt.letter);
+    G.totalLetters++;
+    G.combo++;
+    if (G.combo > G.maxCombo) G.maxCombo = G.combo;
+    updateComboBar();
+    const bonus = G.combo>=10?80 : G.combo>=5?50 : G.combo>=3?30 : 20;
+    G.score += bonus;
+    updateHUD();
+    sfxCollect();
+    spawnStars(lt.x+29, lt.y+29, 4);
+    floatMsg(G.combo>=5 ? `🔥 COMBO x${G.combo}! +${bonus}` : `✅ ¡Bien! +${bonus}`, '#69f0ae');
+    updateWordDisplay();
+    checkLogros();
+
+    // Word complete?
+    if (uniqueLetters(G.word).every(l=>G.collected.has(l))) {
+      wordComplete();
+    }
+  } else if (G.word.includes(lt.letter) && G.collected.has(lt.letter)) {
+    // ✅ Letra correcta ya recogida — ignorar sin penalizar
+    sfxCollect();
+    spawnStars(lt.x+29, lt.y+29, 2);
+  } else {
+    // ❌ Wrong letter
+    const comboPerk = global.perks.find(p=>p.id==='P6')?.active;
+    if (!comboPerk) { G.combo=0; updateComboBar(); }
+    loseLife('❌ ¡Letra incorrecta! -❤️');
+  }
+}
+
+function wordComplete() {
+  G.perfectWord = !G.wordFailed;
+  G.words++;
+  const wBonus = 100 + (G.perfectWord ? 50 : 0);
+  G.score += wBonus;
+  updateHUD();
+  sfxWord();
+  const msg = G.perfectWord ? `🏆 ¡PERFECTA! +${wBonus}` : `🎉 ¡PALABRA! +${wBonus}`;
+  floatMsg(msg, '#ffd600');
+  logRecomp(msg);
+  spawnStars(canvas.width/2, canvas.height/2, 14);
+  checkLogros();
+
+  // Word flash
+  showWordFlash();
+
+  // Speed up every word
+  G.speed += 0.22;
+  showSpeedFlash();
+
+  // Level up every 3 words
+  if (G.words % 3 === 0) {
+    G.level++;
+    const newTheme = Math.min(G.level-1, THEMES.length-1);
+    const newSkin  = Math.min(G.level-1, SKINS.length-1);
+    G.themeIdx = newTheme;
+    G.skinIdx  = newSkin;
+    global.manualSkin  = newSkin;
+    global.manualTheme = newTheme;
+    buildDecors();
+    buildClouds();
+    sfxLevel();
+    showLevelFlash();
+    const mspd = musicSpeedForLevel(G.level);
+    startMusic(mspd);
+    updateHUD();
+  }
+
+  setTimeout(nextWord, 1400);
+}
+
+function loseLife(msg) {
+  G.lives--;
+  G.wordFailed = true;
+  G.combo = 0;
+  updateComboBar();
+  updateHUD();
+  sfxWrong();
+  floatMsg(msg, '#ff5252');
+  flashPlayerRed();
+  if (G.lives <= 0) endGame();
+}
+
+function nextWord() {
+  G.letters.forEach(l=>{}); G.letters = [];
+  G.collected.clear();
+  G.wordFailed = false;
+  G.wordIdx++;
+  if (G.wordIdx >= G.wordList.length) {
+    G.wordList = shuffle(WORDS[G.diff].list);
+    G.wordIdx  = 0;
+  }
+  G.word = G.wordList[G.wordIdx];
+  updateWordDisplay();
+  updateProgressBar();
+}
+
+/* ════════════════════════════════════════════════════
+   HUD UPDATES
+════════════════════════════════════════════════════ */
+function updateHUD() {
+  document.getElementById('hudScore').textContent = '⭐ ' + G.score;
+  document.getElementById('hudLevel').textContent = '📚 Nv.' + G.level;
+  document.getElementById('hudLives').textContent =
+    '❤️'.repeat(Math.max(0,G.lives)) + '🖤'.repeat(Math.max(0,G.maxLives-G.lives));
+}
+
+function updateWordDisplay() {
+  const box = document.getElementById('wordBox');
+  const hint = document.getElementById('hintBox');
+  let html = '';
+  for (const c of G.word) {
+    if (G.collected.has(c)) {
+      html += `<span style="color:#ffd600;text-shadow:0 0 10px #ff9800">${c}</span>`;
+    } else {
+      html += `<span style="color:rgba(255,255,255,0.38)">${c}</span>`;
+    }
+  }
+  box.innerHTML = html;
+  hint.textContent = (WORDS[G.diff].hints||{})[G.word] || '📝 Forma la palabra';
+  updateProgressBar();
+}
+
+function updateProgressBar() {
+  if (!G.word) return;
+  const total = uniqueLetters(G.word).length;
+  const done  = G.collected.size;
+  document.getElementById('progressFill').style.width = (done/total*100)+'%';
+  document.getElementById('progNum').textContent = done+'/'+total;
+}
+
+function updateComboBar() {
+  document.getElementById('comboFill').style.width = Math.min(G.combo/10*100,100)+'%';
+  document.getElementById('comboNum').textContent  = G.combo;
+}
+
+/* ════════════════════════════════════════════════════
+   VISUAL FEEDBACK
+════════════════════════════════════════════════════ */
+let floatTimer = null;
+function floatMsg(txt, col='#ffd600') {
+  const el = document.getElementById('floatMsg');
+  el.textContent = txt;
+  el.style.color = col;
+  el.style.opacity = '1';
+  if (floatTimer) clearTimeout(floatTimer);
+  floatTimer = setTimeout(()=>el.style.opacity='0', 1600);
+}
+
+let logroTimer = null;
+function showLogro(l) {
+  const el = document.getElementById('logroToast');
+  el.innerHTML = `${l.icon} <strong>${l.name}</strong><br><small style="font-family:'Nunito',cursive">${l.desc}</small>`;
+  el.style.opacity='1'; el.style.transform='translateX(0)';
+  sfxLogro();
+  if (logroTimer) clearTimeout(logroTimer);
+  logroTimer = setTimeout(()=>{ el.style.opacity='0'; el.style.transform='translateX(20px)'; }, 3000);
+}
+
+function spawnStars(x, y, n=5) {
+  for (let i=0; i<n; i++) {
+    const s = document.createElement('div');
+    s.className='star';
+    s.textContent=['⭐','✨','🌟'][Math.floor(Math.random()*3)];
+    s.style.left=(x-20+Math.random()*40)+'px';
+    s.style.top =(y-20+Math.random()*30)+'px';
+    s.style.animationDuration=(0.6+Math.random()*0.5)+'s';
+    wrap.appendChild(s);
+    setTimeout(()=>s.remove(),1100);
+  }
+}
+let playerFlashTimer = null;
+let playerRed = false;
+function flashPlayerRed() {
+  playerRed = true;
+  if (playerFlashTimer) clearTimeout(playerFlashTimer);
+  playerFlashTimer = setTimeout(()=>playerRed=false, 400);
+}
+// playerRed flag used inside drawPlayer for red flash
+
+function showWordFlash() {
+  const el = document.getElementById('wordFlash');
+  el.style.opacity='1';
+  setTimeout(()=>el.style.opacity='0', 800);
+}
+
+function showSpeedFlash() {
+  sfxSpeed();
+  const el = document.getElementById('speedFlash');
+  el.style.opacity='1';
+  setTimeout(()=>el.style.opacity='0', 900);
+}
+
+function showLevelFlash() {
+  document.getElementById('lvlNum').textContent   = G.level;
+  document.getElementById('lvlAvatar').textContent= getSkin(G.skinIdx).emoji;
+  document.getElementById('lvlTheme').textContent = '🌍 ' + getTheme(G.themeIdx).name + '  •  🎭 ' + getSkin(G.skinIdx).name;
+  const el = document.getElementById('lvlFlash');
+  el.style.opacity='1';
+  setTimeout(()=>el.style.opacity='0', 2200);
+}
+
+/* ════════════════════════════════════════════════════
+   LOGROS CHECK
+════════════════════════════════════════════════════ */
+function checkLogros() {
+  for (const l of LOGROS) {
+    if (!global.earned.has(l.id) && l.cond(G)) {
+      global.earned.add(l.id);
+      G.earnedThisSession.add(l.id);
+      showLogro(l);
+      // Unlock perk
+      const perk = global.perks.find(p=>p.unlockBy===l.id);
+      if (perk && !perk.active) {
+        perk.active = true;
+        logRecomp('🔓 Perk desbloqueado: ' + perk.name);
+      }
+    }
+  }
+}
+
+function logRecomp(txt) {
+  global.recompLog.unshift({ txt, time: new Date().toLocaleTimeString() });
+  if (global.recompLog.length > 40) global.recompLog.pop();
+}
+
+/* ════════════════════════════════════════════════════
+   GAME LOOP
+════════════════════════════════════════════════════ */
+let loopId = null;
+let lastTime = 0;
+function loop(ts) {
+  if (!G.running) return;
+  loopId = requestAnimationFrame(loop);
+  if (!G.paused) updateGame();
+  render();
+}
+
+/* ════════════════════════════════════════════════════
+   INPUT
+════════════════════════════════════════════════════ */
+const keys = { left:false, right:false };
+
+window.addEventListener('keydown', e=>{
+  unlockAudio();
+  if (e.code==='Escape'||e.code==='KeyP') { e.preventDefault(); togglePause(); return; }
+  if (!G.running || G.paused) return;
+  if (e.code==='ArrowLeft' ||e.code==='KeyA') { keys.left=true;  e.preventDefault(); }
+  if (e.code==='ArrowRight'||e.code==='KeyD') { keys.right=true; e.preventDefault(); }
+});
+window.addEventListener('keyup', e=>{
+  if (e.code==='ArrowLeft' ||e.code==='KeyA') keys.left=false;
+  if (e.code==='ArrowRight'||e.code==='KeyD') keys.right=false;
+});
+
+// Touch: left / right buttons
+document.getElementById('btnLeft').addEventListener('touchstart', e=>{ e.preventDefault(); unlockAudio(); if(G.running&&!G.paused) keys.left=true; },{passive:false});
+document.getElementById('btnLeft').addEventListener('touchend',   e=>{ e.preventDefault(); keys.left=false; },{passive:false});
+document.getElementById('btnRight').addEventListener('touchstart',e=>{ e.preventDefault(); unlockAudio(); if(G.running&&!G.paused) keys.right=true; },{passive:false});
+document.getElementById('btnRight').addEventListener('touchend',  e=>{ e.preventDefault(); keys.right=false; },{passive:false});
+
+// Touch: drag on canvas area to move player
+canvas.addEventListener('touchmove', e=>{
+  e.preventDefault();
+  unlockAudio();
+  if (!G.running||G.paused) return;
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = canvas.width / rect.width;
+  const tx = (e.touches[0].clientX - rect.left) * scaleX - 34;
+  G.px = Math.max(10, Math.min(canvas.width-80, tx));
+  G.pDir = tx > G.px ? 1 : -1;
+},{passive:false});
+canvas.addEventListener('touchstart', e=>{
+  unlockAudio();
+},{passive:true});
+
+// Mouse: mover sin necesidad de clic
+canvas.addEventListener('mousemove', e=>{
+  if (!G.running||G.paused) return;
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = canvas.width/rect.width;
+  const mx = (e.clientX-rect.left)*scaleX - 34;
+  G.px = Math.max(10, Math.min(canvas.width-80, mx));
+  G.pDir = mx > G.px ? 1 : -1;
+});
+
+// HUD buttons
+document.getElementById('btnMusic').addEventListener('click', ()=>{ unlockAudio(); toggleMusic(); });
+document.getElementById('btnPause').addEventListener('click', ()=>{ unlockAudio(); togglePause(); });
+
+/* ════════════════════════════════════════════════════
+   PAUSE
+════════════════════════════════════════════════════ */
+function togglePause() {
+  // Modo coop
+  if (currentMode === 'coop' && coopState) {
+    if (!coopState.running) return;
+    coopState.paused = !coopState.paused;
+    if (coopState.paused) {
+      show('pausePanel');
+      document.getElementById('btnPause').textContent = '▶️';
+      stopMusic();
+    } else {
+      hide('pausePanel');
+      document.getElementById('btnPause').textContent = '⏸️';
+      if (musicEnabled) startMusic(1);
+    }
+    return;
+  }
+  // Modo versus
+  if (currentMode === 'versus' && vsState) {
+    if (!vsState.running) return;
+    vsState.paused = !vsState.paused;
+    if (vsState.paused) {
+      show('pausePanel');
+      document.getElementById('btnPause').textContent = '▶️';
+      stopMusic();
+    } else {
+      hide('pausePanel');
+      document.getElementById('btnPause').textContent = '⏸️';
+      if (musicEnabled) startMusic(1);
+    }
+    return;
+  }
+  // Modo solo
+  if (!G.running) return;
+  G.paused = !G.paused;
+  if (G.paused) {
+    show('pausePanel');
+    document.getElementById('btnPause').textContent='▶️';
+    stopMusic();
+  } else {
+    resumeGame();
+  }
+}
+function resumeGame() {
+  if (currentMode === 'coop' && coopState) {
+    coopState.paused = false;
+    hide('pausePanel');
+    document.getElementById('btnPause').textContent = '⏸️';
+    if (musicEnabled) startMusic(1);
+    return;
+  }
+  if (currentMode === 'versus' && vsState) {
+    vsState.paused = false;
+    hide('pausePanel');
+    document.getElementById('btnPause').textContent = '⏸️';
+    if (musicEnabled) startMusic(1);
+    return;
+  }
+  if (!G.running) return;
+  G.paused = false;
+  hide('pausePanel');
+  document.getElementById('btnPause').textContent='⏸️';
+  if (musicEnabled) startMusic(musicSpeedForLevel(G.level));
+}
+
+/* ════════════════════════════════════════════════════
+   COLLECTION PANEL
+════════════════════════════════════════════════════ */
+let collWasPaused = false;
+function openCollection() {
+  collWasPaused = G.paused;
+  if (G.running && !G.paused) {
+    G.paused = true;
+    stopMusic();
+  }
+  buildCollPanel();
+  show('collPanel');
+}
+function closeCollection() {
+  hide('collPanel');
+  if (G.running && !collWasPaused) {
+    G.paused = false;
+    if (musicEnabled) startMusic(musicSpeedForLevel(G.level));
+  }
+}
+
+function buildCollPanel() {
+  const lvl = G.running ? G.level : 1;
+
+  // Skins
+  const sg = document.getElementById('collSkins');
+  sg.innerHTML='';
+  SKINS.forEach((s,i)=>{
+    const unlocked = lvl >= s.unlockLvl;
+    const active   = (G.running ? G.skinIdx : global.manualSkin) === i;
+    const card = document.createElement('div'); card.className='skin-card';
+    const box  = document.createElement('div');
+    box.className='skin-emoji-box '+(active?'sk-active':unlocked?'sk-unlocked':'sk-locked');
+    box.textContent = unlocked ? s.emoji : '🔒';
+    if (unlocked) {
+      box.title='Click para usar';
+      box.onclick=()=>{
+        if (G.running) G.skinIdx=i;
+        global.manualSkin=i;
+        buildCollPanel();
+      };
+    }
+    const lbl=document.createElement('div'); lbl.className='skin-label';
+    lbl.textContent = unlocked ? s.name : `Nv.${s.unlockLvl}`;
+    card.appendChild(box); card.appendChild(lbl);
+    sg.appendChild(card);
+  });
+
+  // Themes
+  const tg=document.getElementById('collThemes');
+  tg.innerHTML='';
+  THEMES.forEach((t,i)=>{
+    const unlocked=lvl>=t.unlockLvl;
+    const active  =(G.running?G.themeIdx:global.manualTheme)===i;
+    const card=document.createElement('div');
+    card.className='theme-card '+(active?'th-active':unlocked?'th-unlocked':'th-locked');
+    card.textContent=t.name+(unlocked?'':` (Nv.${t.unlockLvl})`);
+    if(unlocked){
+      card.onclick=()=>{
+        if(G.running){ G.themeIdx=i; buildDecors(); buildClouds(); }
+        global.manualTheme=i;
+        buildCollPanel();
+      };
+    }
+    tg.appendChild(card);
+  });
+
+  // Logros
+  const lg=document.getElementById('collLogros');
+  lg.innerHTML='';
+  LOGROS.forEach(l=>{
+    const earned=global.earned.has(l.id);
+    const b=document.createElement('div');
+    b.className='badge '+(earned?'earned':'locked');
+    b.innerHTML=`${l.icon} ${l.name}<small>${l.desc}</small>`;
+    lg.appendChild(b);
+  });
+
+  // Perks
+  const pg=document.getElementById('collPerks');
+  pg.innerHTML='';
+  global.perks.forEach(p=>{
+    const needLogro=LOGROS.find(l=>l.id===p.unlockBy);
+    const unlocked =global.earned.has(p.unlockBy);
+    const b=document.createElement('div');
+    b.className='badge '+(unlocked?(p.active?'perk-on':'perk-off'):'perk-locked');
+    b.innerHTML=`${p.icon} ${p.name}${p.active?' ✅':''}<small>${p.desc}${!unlocked&&needLogro?' — Logro: '+needLogro.name:''}</small>`;
+    if(unlocked){
+      b.style.cursor='pointer';
+      b.onclick=()=>{ p.active=!p.active; buildCollPanel(); };
+    }
+    pg.appendChild(b);
+  });
+
+  // Recompensas
+  const rg=document.getElementById('collRecomp');
+  if(global.recompLog.length===0){
+    rg.innerHTML='<span style="opacity:0.45">¡Juega para obtener recompensas!</span>';
+  } else {
+    rg.innerHTML=global.recompLog.map(r=>`🕐 <span style="opacity:0.55;font-size:12px">${r.time}</span>  ${r.txt}`).join('<br>');
+  }
+}
+
+/* ════════════════════════════════════════════════════
+   PANEL HELPERS
+════════════════════════════════════════════════════ */
+function show(id){ document.getElementById(id).classList.remove('hidden'); }
+function hide(id){ document.getElementById(id).classList.add('hidden'); }
+
+/* ════════════════════════════════════════════════════
+   LIFECYCLE
+════════════════════════════════════════════════════ */
+function startGame(diff) {
+  unlockAudio();
+  hide('menuPanel'); hide('gameOverPanel'); hide('pausePanel'); hide('collPanel');
+  hide('vsSetupPanel'); hide('vsWinPanel');
+  hide('coopSetupPanel'); hide('coopWinPanel');
+  keys.left=false; keys.right=false;
+
+  // Asegurar UI de modo solo
+  currentMode = 'solo';
+  document.body.classList.remove('versus-mode');
+  document.body.classList.remove('coop-mode');
+  document.body.classList.add('solo-mode');
+  // Ocultar elementos versus por si quedaron visibles
+  document.querySelector('.vs-divider').style.display = 'none';
+  document.getElementById('vsTopHud').style.display = 'none';
+  document.getElementById('vsWordP1').style.display = 'none';
+  document.getElementById('vsWordP2').style.display = 'none';
+  document.getElementById('vsPowerP1').style.display = 'none';
+  document.getElementById('vsPowerP2').style.display = 'none';
+  document.getElementById('vsMobileCtrl').style.display = 'none';
+  document.getElementById('vsFogP1').classList.remove('on');
+  document.getElementById('vsFogP2').classList.remove('on');
+  // Ocultar elementos coop
+  document.getElementById('coopHud').style.display = 'none';
+  document.getElementById('coopBottomHud').style.display = 'none';
+  document.getElementById('coopMobileCtrl').style.display = 'none';
+  // Mostrar de nuevo elementos solo
+  document.getElementById('wordBox').style.display = 'block';
+  document.getElementById('hintBox').style.display = 'block';
+  vsState = null;
+  coopState = null;
+
+  G = buildState(diff);
+  G.wordList = shuffle(WORDS[diff].list);
+  G.word     = G.wordList[0];
+  G.themeIdx = 0; G.skinIdx = 0;
+
+  buildClouds(); buildDecors();
+  updateHUD();
+  updateWordDisplay();
+  updateProgressBar();
+  updateComboBar();
+  document.getElementById('btnPause').textContent='⏸️';
+
+  clearTimeout(G.spawnTimer);
+  // Inicio gradual: primera letra aparece sola, luego va aumentando el ritmo
+  G.spawnPhase = 0;
+  function rampSpawn() {
+    if (!G.running) return;
+    spawnLetter();
+    G.spawnPhase++;
+    // Intervalo inicial muy largo, se acorta hasta llegar al normal en ~8 letras
+    const ratio = Math.min(G.spawnPhase / 8, 1);
+    const interval = G.spawnInterval * (2.8 - 1.8 * ratio);
+    G.spawnTimer = setTimeout(rampSpawn, interval);
+  }
+  G.spawnTimer = setTimeout(rampSpawn, 2200); // primera letra aparece a los 2.2s
+
+  G.running = true;
+  G.paused  = false;
+  if (musicEnabled) startMusic(0);
+
+  cancelAnimationFrame(loopId);
+  loopId = requestAnimationFrame(loop);
+}
+
+function endGame() {
+  G.running = false;
+  stopMusic();
+  cancelAnimationFrame(loopId);
+  clearTimeout(G.spawnTimer);
+  sfxGameOver();
+
+  show('gameOverPanel');
+  animateGameOver();
+}
+
+/* ── helpers ── */
+function animateNumber(el, target, duration=900) {
+  const start = performance.now();
+  const from  = 0;
+  function step(ts) {
+    const p = Math.min((ts - start) / duration, 1);
+    const ease = 1 - Math.pow(1 - p, 3);
+    el.textContent = Math.round(from + (target - from) * ease);
+    if (p < 1) requestAnimationFrame(step);
+    else { el.textContent = target; el.classList.add('counter-pop'); setTimeout(()=>el.classList.remove('counter-pop'),400); }
+  }
+  requestAnimationFrame(step);
+}
+
+function launchConfetti(n=55) {
+  const colors=['#ffd600','#ff6d00','#40c4ff','#69f0ae','#ce93d8','#ff5252','#fff'];
+  for (let i=0; i<n; i++) {
+    const el = document.createElement('div');
+    el.className = 'confetti-piece';
+    el.style.left  = Math.random()*100 + '%';
+    el.style.top   = '-12px';
+    el.style.background = colors[Math.floor(Math.random()*colors.length)];
+    el.style.width  = (6+Math.random()*8)+'px';
+    el.style.height = (6+Math.random()*8)+'px';
+    el.style.borderRadius = Math.random()>0.5 ? '50%' : '2px';
+    el.style.animationDuration = (2.2+Math.random()*2.5)+'s';
+    el.style.animationDelay    = (Math.random()*1.4)+'s';
+    wrap.appendChild(el);
+    setTimeout(()=>el.remove(), 5000);
+  }
+}
+
+function sectionIn(el, delay) {
+  el.classList.remove('hidden');
+  setTimeout(()=> el.classList.add('in'), delay);
+}
+
+function animateGameOver() {
+  // Elegir emoji y título según puntaje
+  let title;
+  if (G.score >= 1000)    { title='¡Increíble! 🏆'; }
+  else if (G.score >= 500){ title='¡Genial! 🌟'; }
+  else if (G.words >= 3)  { title='¡Bien hecho! 🎉'; }
+  else                    { title='¡Fin del juego!'; }
+  document.getElementById('goTitleText').textContent = title;
+  // Re-lanzar animaciones
+  const c = document.getElementById('goContent');
+  c.style.animation = 'none';
+  c.offsetWidth; // reflow
+  c.style.animation = '';
+}
+
+function restartGame() {
+  hide('gameOverPanel'); hide('pausePanel'); hide('vsWinPanel'); hide('coopWinPanel');
+  if (currentMode === 'versus') {
+    startVersus();
+  } else if (currentMode === 'coop') {
+    startCoop();
+  } else {
+    startGame(G.diff);
+  }
+}
+
+function goMenu() {
+  // Limpiar modo solo
+  if (G) { G.running = false; clearTimeout(G.spawnTimer); G.letters = []; }
+  // Limpiar modo versus
+  if (vsState) {
+    vsState.running = false;
+    vsState.sides.forEach(s => clearTimeout(s.spawnTimer));
+    vsState = null;
+  }
+  // Limpiar modo coop
+  if (coopState) {
+    coopState.running = false;
+    clearTimeout(coopState.spawnTimer);
+    coopState = null;
+  }
+  stopMusic();
+  cancelAnimationFrame(loopId);
+  keys.left = false; keys.right = false;
+  vsKeys.p1Left = vsKeys.p1Right = vsKeys.p2Left = vsKeys.p2Right = false;
+  coopKeys.p1Left = coopKeys.p1Right = coopKeys.p2Left = coopKeys.p2Right = false;
+
+  // Asegurar UI de modo solo (limpio)
+  currentMode = 'solo';
+  document.body.classList.remove('versus-mode');
+  document.body.classList.remove('coop-mode');
+  document.body.classList.add('solo-mode');
+  document.querySelector('.vs-divider').style.display = 'none';
+  document.getElementById('vsTopHud').style.display = 'none';
+  document.getElementById('vsWordP1').style.display = 'none';
+  document.getElementById('vsWordP2').style.display = 'none';
+  document.getElementById('vsPowerP1').style.display = 'none';
+  document.getElementById('vsPowerP2').style.display = 'none';
+  document.getElementById('vsMobileCtrl').style.display = 'none';
+  document.getElementById('vsFogP1').classList.remove('on');
+  document.getElementById('vsFogP2').classList.remove('on');
+  document.getElementById('coopHud').style.display = 'none';
+  document.getElementById('coopBottomHud').style.display = 'none';
+  document.getElementById('coopMobileCtrl').style.display = 'none';
+
+  hide('gameOverPanel'); hide('pausePanel'); hide('collPanel');
+  hide('vsSetupPanel'); hide('vsWinPanel');
+  hide('coopSetupPanel'); hide('coopWinPanel');
+
+  // Restablecer background del menú
+  G = buildState(1);
+  G.themeIdx = global.manualTheme || 0;
+  G.skinIdx = global.manualSkin || 0;
+  buildClouds(); buildDecors();
+  render();
+
+  document.getElementById('soloDiffRow').innerHTML = '';
+  show('menuPanel');
+}
+
+/* ════════════════════════════════════════════════════
+   ═══════════════════════════════════════════════════
+   MODO VERSUS — PANTALLA DIVIDIDA LOCAL (2 JUGADORES)
+   ═══════════════════════════════════════════════════
+════════════════════════════════════════════════════ */
+
+/* ── Estado global del modo y selección ── */
+let currentMode = 'solo';   // 'solo' | 'versus'
+let vsState = null;         // estado de versus cuando está activo
+let vsWinCond = 'words3';   // 'words3' | 'words5' | 'lives'
+let vsKeys = { p1Left:false, p1Right:false, p2Left:false, p2Right:false };
+let vsP1Skin = 0; // índice en SKINS
+let vsP2Skin = 1;
+
+/* ── Power-ups ofensivos ── */
+const VS_POWERUPS = [
+  { id:'fog',     icon:'🌫️', name:'Niebla',      desc:'oscurece al rival',   duration: 3500 },
+  { id:'storm',   icon:'💨', name:'Tormenta',     desc:'+ letras malas',      duration: 4000 },
+  { id:'freeze',  icon:'⚡', name:'Rayo',         desc:'paraliza 1.5s',       duration: 1500 },
+  { id:'speedup', icon:'🌀', name:'Vértigo',      desc:'letras x2 velocidad', duration: 3500 },
+];
+
+/* ── Selección de modo desde el menú ── */
+function selectMode(mode) {
+  unlockAudio();
+  if (mode === 'solo') {
+    // Mostrar selector de dificultad
+    const row = document.getElementById('soloDiffRow');
+    row.innerHTML = `
+      <button class="btn btn-green"  onclick="startGame(1)">😊 Fácil</button>
+      <button class="btn btn-yellow" onclick="startGame(2)">🤔 Normal</button>
+      <button class="btn btn-red"    onclick="startGame(3)">🔥 Difícil</button>
+    `;
+  } else if (mode === 'versus') {
+    hide('menuPanel');
+    show('vsSetupPanel');
+    buildVsSetup();
+  } else if (mode === 'coop') {
+    hide('menuPanel');
+    show('coopSetupPanel');
+    buildCoopSetup();
+  }
+}
+
+function backToMenu() {
+  hide('vsSetupPanel');
+  hide('coopSetupPanel');
+  show('menuPanel');
+  document.getElementById('soloDiffRow').innerHTML = '';
+}
+
+function setVsWinCond(cond, el) {
+  vsWinCond = cond;
+  document.querySelectorAll('.vs-goal-card').forEach(w => w.classList.remove('active'));
+  el.classList.add('active');
+  tone(440, 'sine', 0.08, 0.25);
+}
+
+/* ── Construir selector de personajes del versus ── */
+function buildVsSetup() {
+  updateVsSkinDisplay();
+}
+
+function updateVsSkinDisplay() {
+  document.getElementById('vsP1Big').textContent  = SKINS[vsP1Skin].emoji;
+  document.getElementById('vsP1Name').textContent = SKINS[vsP1Skin].name;
+  document.getElementById('vsP2Big').textContent  = SKINS[vsP2Skin].emoji;
+  document.getElementById('vsP2Name').textContent = SKINS[vsP2Skin].name;
+}
+
+function cycleVsSkin(playerNum, direction) {
+  const total = SKINS.length;
+  const otherIdx = playerNum === 1 ? vsP2Skin : vsP1Skin;
+  let currentIdx = playerNum === 1 ? vsP1Skin : vsP2Skin;
+
+  for (let i = 0; i < total; i++) {
+    currentIdx = (currentIdx + direction + total) % total;
+    if (currentIdx !== otherIdx) break;
+  }
+
+  if (playerNum === 1) vsP1Skin = currentIdx;
+  else                 vsP2Skin = currentIdx;
+
+  updateVsSkinDisplay();
+  tone(playerNum === 1 ? 660 : 880, 'sine', 0.08, 0.25);
+}
+
+/* ── Construir estado de Versus ── */
+function buildVsState() {
+  // Cada lado es un mini-estado independiente
+  const baseSpeed = 2.4;
+  const half = canvas.width / 2;
+  const makeSide = (idx) => ({
+    side: idx,             // 1 o 2
+    skinIdx: idx === 1 ? vsP1Skin : vsP2Skin,
+    px: idx === 1 ? half * 0.45 : half + half * 0.45,
+    pDir: idx === 1 ? 1 : -1,  // P1 mira derecha, P2 mira izquierda (hacia el rival)
+    score: 0,
+    lives: 4,
+    maxLives: 4,
+    combo: 0,
+    maxCombo: 0,
+    words: 0,
+    totalLetters: 0,
+    word: '',
+    collected: new Set(),
+    letters: [],
+    wordList: [],
+    wordIdx: 0,
+    speed: baseSpeed,
+    spawnTimer: null,
+    spawnInterval: 1100,
+    spawnPhase: 0,
+    // Estados de power-ups recibidos (rival me los hizo)
+    foggedUntil: 0,
+    stormUntil: 0,
+    frozenUntil: 0,
+    speedupUntil: 0,
+    // Power-up disponible para lanzar
+    powerUp: null,         // {id, icon, name, desc, duration}
+    nextPowerAt: 4,        // próximo umbral de letras correctas para conseguir power
+  });
+
+  return {
+    running: false,
+    paused: false,
+    mode: 'versus',
+    diff: 2,
+    themeIdx: getStartThemeIdx(),
+    decors: [],
+    clouds: [],
+    sides: [ makeSide(1), makeSide(2) ],
+    winner: null,          // 1, 2, o null
+    winReason: '',
+  };
+}
+
+function getStartThemeIdx() {
+  // Usar un tema random de los desbloqueados manualmente o tema 0
+  return global.manualTheme || 0;
+}
+
+/* ── Iniciar partida Versus ── */
+function startVersus() {
+  unlockAudio();
+  hide('vsSetupPanel');
+  hide('menuPanel');
+  hide('vsWinPanel');
+  hide('coopWinPanel');
+  hide('coopSetupPanel');
+
+  currentMode = 'versus';
+  document.body.classList.remove('solo-mode');
+  document.body.classList.remove('coop-mode');
+  document.body.classList.add('versus-mode');
+
+  // Limpiar coop si quedó
+  if (coopState) { coopState.running = false; clearTimeout(coopState.spawnTimer); coopState = null; }
+  document.getElementById('coopHud').style.display = 'none';
+  document.getElementById('coopBottomHud').style.display = 'none';
+  document.getElementById('coopMobileCtrl').style.display = 'none';
+
+  // Mostrar UI versus
+  document.querySelector('.vs-divider').style.display = 'block';
+  document.getElementById('vsTopHud').style.display = 'flex';
+  document.getElementById('vsWordP1').style.display = 'block';
+  document.getElementById('vsWordP2').style.display = 'block';
+  document.getElementById('vsPowerP1').style.display = 'flex';
+  document.getElementById('vsPowerP2').style.display = 'flex';
+  document.getElementById('vsMobileCtrl').style.display = 'flex';
+
+  vsState = buildVsState();
+  G = vsState; // Para compatibilidad con render functions (themeIdx, decors, clouds)
+  G.running = true;
+  G.paused = false;
+
+  // Preparar palabras (usamos dificultad media, ambos jugadores reciben palabras diferentes)
+  const pool = WORDS[2].list;
+  vsState.sides.forEach(s => {
+    s.wordList = shuffle(pool);
+    s.word = s.wordList[0];
+  });
+
+  // Construir decoraciones y nubes
+  buildClouds();
+  buildDecors();
+
+  // Reset visuals
+  vsKeys.p1Left = vsKeys.p1Right = vsKeys.p2Left = vsKeys.p2Right = false;
+  document.getElementById('vsFogP1').classList.remove('on');
+  document.getElementById('vsFogP2').classList.remove('on');
+  document.getElementById('vsPowerP1').classList.add('empty');
+  document.getElementById('vsPowerP1').classList.remove('has-power');
+  document.getElementById('vsPowerP2').classList.add('empty');
+  document.getElementById('vsPowerP2').classList.remove('has-power');
+  document.getElementById('vsPowerP1Icon').textContent = '';
+  document.getElementById('vsPowerP2Icon').textContent = '';
+
+  updateVsHud();
+  updateVsWords();
+
+  // Spawn de letras por lado, con rampa
+  vsState.sides.forEach(s => {
+    s.spawnPhase = 0;
+    function rampSpawnSide() {
+      if (!vsState.running) return;
+      vsSpawnLetter(s);
+      s.spawnPhase++;
+      const ratio = Math.min(s.spawnPhase / 8, 1);
+      const interval = s.spawnInterval * (2.6 - 1.6 * ratio);
+      s.spawnTimer = setTimeout(rampSpawnSide, interval);
+    }
+    s.spawnTimer = setTimeout(rampSpawnSide, 1800 + Math.random()*400);
+  });
+
+  if (musicEnabled) startMusic(1);
+
+  cancelAnimationFrame(loopId);
+  loopId = requestAnimationFrame(vsLoop);
+}
+
+/* ── Spawn letra para un lado específico ── */
+function vsSpawnLetter(side) {
+  if (!vsState.running || vsState.paused) return;
+  if (side.lives <= 0) return; // lado eliminado
+  const needed = uniqueLetters(side.word).filter(l => !side.collected.has(l));
+
+  // Bajo efecto de tormenta, casi siempre malas letras
+  const stormActive = performance.now() < side.stormUntil;
+  const goodRatio = stormActive ? 0.18 : 0.50;
+
+  let letter;
+  if (needed.length > 0 && Math.random() < goodRatio) {
+    letter = needed[Math.floor(Math.random()*needed.length)];
+  } else {
+    letter = ALL_LETTERS[Math.floor(Math.random()*ALL_LETTERS.length)];
+  }
+  const isGood = needed.includes(letter);
+  const isBad = !side.word.includes(letter);
+
+  // Posición X dentro del lado del jugador
+  const sideWidth = canvas.width / 2;
+  const xMin = side.side === 1 ? 20 : sideWidth + 20;
+  const xMax = side.side === 1 ? sideWidth - 80 : canvas.width - 80;
+
+  side.letters.push({
+    letter,
+    x: xMin + Math.random() * (xMax - xMin),
+    y: -70,
+    isGood: false, // sin hint visual en versus (más reto)
+    isBad,
+  });
+}
+
+/* ── Update Versus: mover jugadores, letras, colisiones ── */
+const VS_PLAYER_SPD = 8;
+function vsUpdate() {
+  if (!vsState.running || vsState.paused) return;
+
+  moveClouds();
+
+  const now = performance.now();
+  const sideWidth = canvas.width / 2;
+
+  vsState.sides.forEach((s, idx) => {
+    // Frozen?
+    const isFrozen = now < s.frozenUntil;
+
+    // Move player
+    if (!isFrozen) {
+      const isP1 = s.side === 1;
+      const leftKey  = isP1 ? vsKeys.p1Left  : vsKeys.p2Left;
+      const rightKey = isP1 ? vsKeys.p1Right : vsKeys.p2Right;
+
+      const minX = isP1 ? 10 : sideWidth + 10;
+      const maxX = isP1 ? sideWidth - 80 : canvas.width - 80;
+
+      if (leftKey)       { s.px = Math.max(minX, s.px - VS_PLAYER_SPD); s.pDir = -1; }
+      else if (rightKey) { s.px = Math.min(maxX, s.px + VS_PLAYER_SPD); s.pDir = 1; }
+      else               { s.pDir = 0; }
+    } else {
+      s.pDir = 0;
+    }
+
+    // Update fog visual (rival side)
+    const foggedNow = now < s.foggedUntil;
+    document.getElementById(s.side === 1 ? 'vsFogP1' : 'vsFogP2').classList.toggle('on', foggedNow);
+
+    // Speed multiplier (speedup effect)
+    const speedupActive = now < s.speedupUntil;
+    const spd = s.speed * (speedupActive ? 2 : 1);
+
+    // Move letters & check collision
+    const H = canvas.height;
+    const plTop = H - GROUND_H - 72;
+    const plCX = s.px + 34;
+    const collR = 65;
+
+    for (let i = s.letters.length - 1; i >= 0; i--) {
+      const lt = s.letters[i];
+      lt.y += spd;
+
+      const ltCX = lt.x + 29;
+      const ltCY = lt.y + 29;
+
+      if (Math.abs(ltCX - plCX) < collR && ltCY > plTop - 20 && ltCY < plTop + 60) {
+        vsHandleCollect(s, lt, i);
+        continue;
+      }
+
+      if (lt.y > H + 10) {
+        // Si era una letra necesaria, pierde vida
+        const needed = uniqueLetters(s.word);
+        if (needed.includes(lt.letter) && !s.collected.has(lt.letter)) {
+          vsLoseLife(s, '¡Letra escapó!');
+          if (!vsState.running) return;
+        }
+        s.letters.splice(i, 1);
+      }
+    }
+  });
+
+  // Check victory after every update
+  checkVsWinCondition();
+}
+
+function vsHandleCollect(side, lt, idx) {
+  side.letters.splice(idx, 1);
+
+  if (side.word.includes(lt.letter) && !side.collected.has(lt.letter)) {
+    // ✅ Letra correcta nueva
+    side.collected.add(lt.letter);
+    side.totalLetters++;
+    side.combo++;
+    if (side.combo > side.maxCombo) side.maxCombo = side.combo;
+    const bonus = side.combo>=10?80 : side.combo>=5?50 : side.combo>=3?30 : 20;
+    side.score += bonus;
+    sfxCollect();
+    spawnStars(lt.x + 29, lt.y + 29, 3);
+    updateVsHud();
+    updateVsWords();
+
+    // ¿Conseguir power-up cada N letras correctas?
+    if (side.totalLetters >= side.nextPowerAt && !side.powerUp) {
+      grantPowerUp(side);
+      side.nextPowerAt = side.totalLetters + 5;
+    }
+
+    // ¿Completó palabra?
+    if (uniqueLetters(side.word).every(l => side.collected.has(l))) {
+      vsWordComplete(side);
+    }
+  } else if (side.word.includes(lt.letter) && side.collected.has(lt.letter)) {
+    // Repetida — sin penalizar
+    sfxCollect();
+  } else {
+    // ❌ Letra incorrecta
+    side.combo = 0;
+    vsLoseLife(side, '❌');
+  }
+  updateVsHud();
+}
+
+function vsWordComplete(side) {
+  side.words++;
+  const wBonus = 100;
+  side.score += wBonus;
+  sfxWord();
+  spawnStars(side.side === 1 ? canvas.width * 0.25 : canvas.width * 0.75, canvas.height / 2, 10);
+
+  // GARANTIZAR un power-up al completar palabra
+  if (!side.powerUp) grantPowerUp(side);
+
+  // Subir velocidad propia ligeramente
+  side.speed += 0.18;
+
+  // Siguiente palabra
+  setTimeout(() => {
+    if (!vsState.running) return;
+    side.letters = [];
+    side.collected.clear();
+    side.wordIdx++;
+    if (side.wordIdx >= side.wordList.length) {
+      side.wordList = shuffle(WORDS[2].list);
+      side.wordIdx = 0;
+    }
+    side.word = side.wordList[side.wordIdx];
+    updateVsWords();
+  }, 900);
+
+  updateVsHud();
+}
+
+function vsLoseLife(side, msg) {
+  side.lives--;
+  side.combo = 0;
+  sfxWrong();
+  // Flash visual: igual que solo, indicamos con shadow rojo en draw
+  side.flashRedUntil = performance.now() + 350;
+  updateVsHud();
+  if (side.lives <= 0) {
+    // Eliminado, pero la victoria se determina en checkVsWinCondition
+    side.letters = [];
+    clearTimeout(side.spawnTimer);
+  }
+}
+
+/* ── Otorgar power-up aleatorio ── */
+function grantPowerUp(side) {
+  const pwr = VS_POWERUPS[Math.floor(Math.random() * VS_POWERUPS.length)];
+  side.powerUp = { ...pwr };
+  const slotId = side.side === 1 ? 'vsPowerP1' : 'vsPowerP2';
+  const iconId = side.side === 1 ? 'vsPowerP1Icon' : 'vsPowerP2Icon';
+  const slot = document.getElementById(slotId);
+  slot.classList.remove('empty');
+  slot.classList.add('has-power');
+  document.getElementById(iconId).textContent = pwr.icon;
+  // Pequeño tono especial
+  tone(880, 'sine', 0.12, 0.3);
+  tone(1320, 'sine', 0.15, 0.25, 0.08);
+}
+
+/* ── Usar power-up (lanzarlo contra el rival) ── */
+function usePowerUp(playerNum) {
+  if (!vsState || !vsState.running || vsState.paused) return;
+  const me = vsState.sides[playerNum - 1];
+  const rival = vsState.sides[playerNum === 1 ? 1 : 0];
+  if (!me.powerUp) return;
+
+  const pwr = me.powerUp;
+  const now = performance.now();
+
+  switch (pwr.id) {
+    case 'fog':     rival.foggedUntil  = now + pwr.duration; break;
+    case 'storm':   rival.stormUntil   = now + pwr.duration; break;
+    case 'freeze':  rival.frozenUntil  = now + pwr.duration; break;
+    case 'speedup': rival.speedupUntil = now + pwr.duration; break;
+  }
+
+  // Mensaje visual del lado afectado
+  showVsPowerMsg(rival.side, pwr.icon + ' ' + pwr.name.toUpperCase());
+
+  // Limpiar slot
+  me.powerUp = null;
+  const slotId = playerNum === 1 ? 'vsPowerP1' : 'vsPowerP2';
+  const iconId = playerNum === 1 ? 'vsPowerP1Icon' : 'vsPowerP2Icon';
+  const slot = document.getElementById(slotId);
+  slot.classList.remove('has-power');
+  slot.classList.add('empty');
+  document.getElementById(iconId).textContent = '';
+
+  sfxSpeed();
+}
+
+function showVsPowerMsg(side, txt) {
+  const el = document.getElementById(side === 1 ? 'vsPowerMsgP1' : 'vsPowerMsgP2');
+  el.textContent = txt;
+  el.classList.add('on');
+  setTimeout(() => el.classList.remove('on'), 1400);
+}
+
+/* ── Condición de victoria ── */
+function checkVsWinCondition() {
+  if (vsState.winner) return;
+  const s1 = vsState.sides[0], s2 = vsState.sides[1];
+
+  // Último en pie: si uno se queda sin vidas, gana el otro
+  if (s1.lives <= 0 && s2.lives <= 0) {
+    // Empate raro: gana el que más score
+    vsDeclareWinner(s1.score >= s2.score ? 1 : 2, 'Mejor puntaje');
+    return;
+  }
+  if (s1.lives <= 0) { vsDeclareWinner(2, 'Rival sin vidas'); return; }
+  if (s2.lives <= 0) { vsDeclareWinner(1, 'Rival sin vidas'); return; }
+
+  // Por palabras
+  if (vsWinCond === 'words3') {
+    if (s1.words >= 3) { vsDeclareWinner(1, 'Primero a 3 palabras'); return; }
+    if (s2.words >= 3) { vsDeclareWinner(2, 'Primero a 3 palabras'); return; }
+  } else if (vsWinCond === 'words5') {
+    if (s1.words >= 5) { vsDeclareWinner(1, 'Primero a 5 palabras'); return; }
+    if (s2.words >= 5) { vsDeclareWinner(2, 'Primero a 5 palabras'); return; }
+  }
+}
+
+function vsDeclareWinner(playerNum, reason) {
+  vsState.winner = playerNum;
+  vsState.winReason = reason;
+  vsState.running = false;
+  stopMusic();
+  cancelAnimationFrame(loopId);
+  vsState.sides.forEach(s => clearTimeout(s.spawnTimer));
+
+  // Mostrar panel
+  const s1 = vsState.sides[0], s2 = vsState.sides[1];
+  const winEmoji = SKINS[playerNum === 1 ? vsP1Skin : vsP2Skin].emoji;
+  document.getElementById('vsWinEmoji').textContent = winEmoji;
+  document.getElementById('vsWinTitle').textContent = `¡Ganó 🅿${playerNum}!`;
+  document.getElementById('vsWinSub').textContent = reason;
+  document.getElementById('vsWinE1').textContent = SKINS[vsP1Skin].emoji;
+  document.getElementById('vsWinE2').textContent = SKINS[vsP2Skin].emoji;
+  document.getElementById('vsWinS1').textContent = `${s1.score} pts · ${s1.words}🏁`;
+  document.getElementById('vsWinS2').textContent = `${s2.score} pts · ${s2.words}🏁`;
+
+  sfxWord();
+  setTimeout(() => launchConfetti(70), 200);
+  show('vsWinPanel');
+}
+
+function vsToMenu() {
+  // Limpiar estado
+  vsState = null;
+  document.body.classList.remove('versus-mode');
+  document.body.classList.add('solo-mode');
+  hide('vsWinPanel');
+
+  document.querySelector('.vs-divider').style.display = 'none';
+  document.getElementById('vsTopHud').style.display = 'none';
+  document.getElementById('vsWordP1').style.display = 'none';
+  document.getElementById('vsWordP2').style.display = 'none';
+  document.getElementById('vsPowerP1').style.display = 'none';
+  document.getElementById('vsPowerP2').style.display = 'none';
+  document.getElementById('vsMobileCtrl').style.display = 'none';
+  document.getElementById('vsFogP1').classList.remove('on');
+  document.getElementById('vsFogP2').classList.remove('on');
+
+  currentMode = 'solo';
+  // Reset background state
+  G = buildState(1);
+  G.themeIdx = global.manualTheme || 0;
+  G.skinIdx = global.manualSkin || 0;
+  buildClouds(); buildDecors();
+  render();
+
+  document.getElementById('soloDiffRow').innerHTML = '';
+  show('menuPanel');
+}
+
+/* ── Update HUD versus ── */
+function updateVsHud() {
+  const s1 = vsState.sides[0], s2 = vsState.sides[1];
+
+  document.getElementById('vsP1Emoji').textContent = SKINS[vsP1Skin].emoji;
+  document.getElementById('vsP2Emoji').textContent = SKINS[vsP2Skin].emoji;
+  document.getElementById('vsP1Score').textContent = s1.score;
+  document.getElementById('vsP2Score').textContent = s2.score;
+  document.getElementById('vsP1Lives').textContent =
+    '❤️'.repeat(Math.max(0, s1.lives)) + '🖤'.repeat(Math.max(0, s1.maxLives - s1.lives));
+  document.getElementById('vsP2Lives').textContent =
+    '❤️'.repeat(Math.max(0, s2.lives)) + '🖤'.repeat(Math.max(0, s2.maxLives - s2.lives));
+
+  // Tug of war: posición basada en diferencia de score
+  const total = Math.max(1, s1.score + s2.score);
+  const pct = (s1.score / total) * 100;
+  // Suavizar: si ambos en 0, va al 50%
+  const finalPct = (s1.score === 0 && s2.score === 0) ? 50 : pct;
+  const fill = document.getElementById('vsTugFill');
+  fill.style.width = finalPct + '%';
+  fill.classList.toggle('lead-p2', finalPct < 50);
+}
+
+function updateVsWords() {
+  vsState.sides.forEach(s => {
+    const el = document.getElementById(s.side === 1 ? 'vsWordP1' : 'vsWordP2');
+    let html = '';
+    for (const c of s.word) {
+      if (s.collected.has(c)) {
+        html += `<span style="color:#ffd600;text-shadow:0 0 8px #ff9800">${c}</span>`;
+      } else {
+        html += `<span style="color:rgba(255,255,255,0.4)">${c}</span>`;
+      }
+    }
+    el.innerHTML = html;
+  });
+}
+
+/* ════════════════════════════════════════════════════
+   RENDER VERSUS — Pintar todo el canvas en split
+════════════════════════════════════════════════════ */
+function vsRenderBackground() {
+  const W = canvas.width, H = canvas.height;
+  const th = getTheme(vsState.themeIdx);
+  const sky = ctx.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, th.skyTop);
+  sky.addColorStop(0.7, th.skyBot);
+  sky.addColorStop(1, th.groundTop);
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, W, H);
+}
+
+function vsRenderClouds() {
+  ctx.fillStyle = 'rgba(255,255,255,0.82)';
+  for (const c of vsState.clouds) {
+    ctx.beginPath();
+    ctx.ellipse(c.x, c.y, c.w, c.h, 0, 0, Math.PI*2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(c.x - c.w*0.38, c.y + c.h*0.1, c.w*0.62, c.h*0.82, 0, 0, Math.PI*2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(c.x + c.w*0.38, c.y + c.h*0.15, c.w*0.58, c.h*0.76, 0, 0, Math.PI*2);
+    ctx.fill();
+  }
+}
+
+function vsRenderGround() {
+  const W = canvas.width, H = canvas.height;
+  const th = getTheme(vsState.themeIdx);
+  const grd = ctx.createLinearGradient(0, H-GROUND_H, 0, H);
+  grd.addColorStop(0, th.groundTop);
+  grd.addColorStop(1, th.groundBot);
+  ctx.fillStyle = grd;
+  ctx.fillRect(0, H-GROUND_H, W, GROUND_H);
+  ctx.strokeStyle = th.groundLine;
+  ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(0, H-GROUND_H); ctx.lineTo(W, H-GROUND_H); ctx.stroke();
+}
+
+function vsRenderDecorations() {
+  const H = canvas.height;
+  ctx.font = '26px serif';
+  ctx.textBaseline = 'bottom';
+  for (const d of vsState.decors) {
+    ctx.fillText(d.emoji, d.x, H - GROUND_H - 2);
+  }
+}
+
+function vsRenderLetters() {
+  vsState.sides.forEach(s => {
+    for (const lt of s.letters) {
+      const rx = lt.x - 1, ry = lt.y - 1;
+      const r = 12;
+      // Color por jugador (acento sutil)
+      const accent = s.side === 1 ? '#42a5f5' : '#ef5350';
+      ctx.fillStyle   = lt.isBad ? '#fff3f3' : '#f0f8ff';
+      ctx.strokeStyle = lt.isBad ? '#ef5350' : accent;
+      ctx.lineWidth   = 3;
+      roundRect(rx, ry, 58, 58, r);
+      ctx.fill(); ctx.stroke();
+
+      ctx.fillStyle = 'rgba(0,0,0,0.08)';
+      roundRect(rx, ry+42, 58, 16, [0,0,r,r]);
+      ctx.fill();
+
+      ctx.fillStyle    = lt.isBad ? '#b71c1c' : (s.side === 1 ? '#0d47a1' : '#7f0000');
+      ctx.font         = 'bold 34px "Fredoka One", cursive';
+      ctx.textAlign    = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(lt.letter, lt.x+28, lt.y+28);
+    }
+  });
+}
+
+function vsRenderPlayers() {
+  const H = canvas.height;
+  const py = H - GROUND_H - 72;
+  const now = performance.now();
+
+  vsState.sides.forEach(s => {
+    const skin = SKINS[s.skinIdx];
+    const isFrozen = now < s.frozenUntil;
+    const flashRed = (s.flashRedUntil || 0) > now;
+
+    ctx.save();
+    if (flashRed) {
+      ctx.shadowColor = '#ff0000';
+      ctx.shadowBlur = 22;
+    } else if (isFrozen) {
+      ctx.shadowColor = '#40c4ff';
+      ctx.shadowBlur = 20;
+    } else {
+      ctx.shadowColor = 'rgba(0,0,0,0.35)';
+      ctx.shadowBlur = 8;
+    }
+
+    ctx.font = '62px serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+
+    if (s.pDir < 0) {
+      ctx.translate(s.px + 34, 0);
+      ctx.scale(-1, 1);
+      ctx.fillText(skin.emoji, 0, py + 68);
+    } else {
+      ctx.fillText(skin.emoji, s.px + 34, py + 68);
+    }
+    ctx.restore();
+
+    // Indicador de jugador (P1 / P2) bajo el personaje
+    ctx.fillStyle = s.side === 1 ? 'rgba(66,165,245,0.85)' : 'rgba(239,83,80,0.85)';
+    ctx.font = 'bold 13px "Fredoka One", cursive';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.fillText('P' + s.side, s.px + 34, H - GROUND_H + 4);
+
+    // Ícono de hielo si está congelado
+    if (isFrozen) {
+      ctx.font = '24px serif';
+      ctx.fillText('🧊', s.px + 34, py - 24);
+    }
+  });
+}
+
+function vsRender() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  vsRenderBackground();
+  vsRenderClouds();
+  vsRenderGround();
+  vsRenderDecorations();
+  vsRenderLetters();
+  vsRenderPlayers();
+}
+
+function vsLoop(ts) {
+  if (!vsState || !vsState.running) return;
+  loopId = requestAnimationFrame(vsLoop);
+  if (!vsState.paused) vsUpdate();
+  vsRender();
+}
+
+/* ════════════════════════════════════════════════════
+   INPUT VERSUS — teclado y táctil
+════════════════════════════════════════════════════ */
+window.addEventListener('keydown', e => {
+  if (currentMode !== 'versus' || !vsState || !vsState.running) return;
+  if (vsState.paused) return;
+  // P1: A/D + S (power-up)
+  if (e.code === 'KeyA') { vsKeys.p1Left = true;  e.preventDefault(); }
+  if (e.code === 'KeyD') { vsKeys.p1Right = true; e.preventDefault(); }
+  if (e.code === 'KeyS') { usePowerUp(1); e.preventDefault(); }
+  // P2: flechas + ArrowDown (power-up)
+  if (e.code === 'ArrowLeft')  { vsKeys.p2Left = true;  e.preventDefault(); }
+  if (e.code === 'ArrowRight') { vsKeys.p2Right = true; e.preventDefault(); }
+  if (e.code === 'ArrowDown')  { usePowerUp(2); e.preventDefault(); }
+});
+window.addEventListener('keyup', e => {
+  if (currentMode !== 'versus') return;
+  if (e.code === 'KeyA')       vsKeys.p1Left = false;
+  if (e.code === 'KeyD')       vsKeys.p1Right = false;
+  if (e.code === 'ArrowLeft')  vsKeys.p2Left = false;
+  if (e.code === 'ArrowRight') vsKeys.p2Right = false;
+});
+
+/* Touch versus controls */
+function bindVsBtn(id, setKey) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.addEventListener('touchstart', e => { e.preventDefault(); unlockAudio(); if (vsState && vsState.running && !vsState.paused) setKey(true); }, { passive:false });
+  el.addEventListener('touchend',   e => { e.preventDefault(); setKey(false); }, { passive:false });
+  el.addEventListener('mousedown',  () => { if (vsState && vsState.running && !vsState.paused) setKey(true); });
+  el.addEventListener('mouseup',    () => setKey(false));
+  el.addEventListener('mouseleave', () => setKey(false));
+}
+bindVsBtn('vsBtnP1Left',  v => vsKeys.p1Left  = v);
+bindVsBtn('vsBtnP1Right', v => vsKeys.p1Right = v);
+bindVsBtn('vsBtnP2Left',  v => vsKeys.p2Left  = v);
+bindVsBtn('vsBtnP2Right', v => vsKeys.p2Right = v);
+
+/* ════════════════════════════════════════════════════
+   FIN MODO VERSUS
+════════════════════════════════════════════════════ */
+
+/* ════════════════════════════════════════════════════
+   ═══════════════════════════════════════════════════
+   MODO COOPERATIVO — MISMO TERRENO, MISMA PALABRA
+   ═══════════════════════════════════════════════════
+════════════════════════════════════════════════════ */
+
+/* ── Estado del modo coop ── */
+let coopState = null;
+let coopKeys = { p1Left:false, p1Right:false, p2Left:false, p2Right:false };
+let coopP1Skin = 0;
+let coopP2Skin = 1;
+let coopGoal = 'words3';   // 'words3' | 'words5' | 'words8'
+
+const SYNERGY_WINDOW = 1100;  // ms para considerar sinergia entre los 2 jugadores
+
+/* ── Construir setup ── */
+function buildCoopSetup() {
+  // Actualizar visualmente los personajes seleccionados (P1 y P2)
+  updateCoopSkinDisplay();
+}
+
+function updateCoopSkinDisplay() {
+  document.getElementById('coopP1Big').textContent  = SKINS[coopP1Skin].emoji;
+  document.getElementById('coopP1Name').textContent = SKINS[coopP1Skin].name;
+  document.getElementById('coopP2Big').textContent  = SKINS[coopP2Skin].emoji;
+  document.getElementById('coopP2Name').textContent = SKINS[coopP2Skin].name;
+}
+
+/* Cycler de personajes (con flechas en la card) */
+function cycleCoopSkin(playerNum, direction) {
+  const total = SKINS.length;
+  const otherIdx = playerNum === 1 ? coopP2Skin : coopP1Skin;
+  let currentIdx = playerNum === 1 ? coopP1Skin : coopP2Skin;
+
+  // Avanzar hasta encontrar un skin que no sea el del otro jugador
+  for (let i = 0; i < total; i++) {
+    currentIdx = (currentIdx + direction + total) % total;
+    if (currentIdx !== otherIdx) break;
+  }
+
+  if (playerNum === 1) coopP1Skin = currentIdx;
+  else                 coopP2Skin = currentIdx;
+
+  updateCoopSkinDisplay();
+  // Pequeño "pop" sonoro
+  tone(playerNum === 1 ? 660 : 880, 'sine', 0.08, 0.25);
+}
+
+function setCoopGoal(g, el) {
+  coopGoal = g;
+  document.querySelectorAll('#coopGoalRow .vs-goal-card').forEach(w => w.classList.remove('active'));
+  el.classList.add('active');
+  tone(440, 'sine', 0.08, 0.25);
+}
+
+/* ── Estado de la partida coop ── */
+function buildCoopState() {
+  const W = canvas.width;
+  return {
+    running: false,
+    paused: false,
+    mode: 'coop',
+    diff: 2,
+    themeIdx: global.manualTheme || 0,
+    decors: [],
+    clouds: [],
+    // Vidas compartidas y palabra común
+    lives: 5,
+    maxLives: 5,
+    word: '',
+    wordList: [],
+    wordIdx: 0,
+    collected: new Set(),
+    letters: [],
+    teamScore: 0,
+    words: 0,
+    totalLetters: 0,
+    synergies: 0,
+    maxComboTeam: 0,
+    perfectWord: true,
+    wordFailed: false,
+    // Estado por jugador
+    p1: {
+      side: 1,
+      skinIdx: coopP1Skin,
+      px: W * 0.30,
+      pDir: 1,
+      score: 0,
+      combo: 0,
+      maxCombo: 0,
+      lastCatchAt: 0,
+      flashRedUntil: 0,
+    },
+    p2: {
+      side: 2,
+      skinIdx: coopP2Skin,
+      px: W * 0.65,
+      pDir: -1,
+      score: 0,
+      combo: 0,
+      maxCombo: 0,
+      lastCatchAt: 0,
+      flashRedUntil: 0,
+    },
+    speed: 2.0,
+    spawnInterval: 1000,   // un poco más rápido porque son dos cazando
+    spawnTimer: null,
+    spawnPhase: 0,
+    goalWords: coopGoal === 'words3' ? 3 : coopGoal === 'words5' ? 5 : 8,
+    won: false,
+  };
+}
+
+/* ── Iniciar partida cooperativa ── */
+function startCoop() {
+  unlockAudio();
+  hide('coopSetupPanel');
+  hide('menuPanel');
+  hide('coopWinPanel');
+  hide('gameOverPanel');
+  hide('vsSetupPanel');
+  hide('vsWinPanel');
+
+  currentMode = 'coop';
+  document.body.classList.remove('solo-mode');
+  document.body.classList.remove('versus-mode');
+  document.body.classList.add('coop-mode');
+
+  // Limpiar versus si quedó
+  if (vsState) {
+    vsState.running = false;
+    vsState.sides.forEach(s => clearTimeout(s.spawnTimer));
+    vsState = null;
+  }
+  document.querySelector('.vs-divider').style.display = 'none';
+  document.getElementById('vsTopHud').style.display = 'none';
+  document.getElementById('vsWordP1').style.display = 'none';
+  document.getElementById('vsWordP2').style.display = 'none';
+  document.getElementById('vsPowerP1').style.display = 'none';
+  document.getElementById('vsPowerP2').style.display = 'none';
+  document.getElementById('vsMobileCtrl').style.display = 'none';
+  document.getElementById('vsFogP1').classList.remove('on');
+  document.getElementById('vsFogP2').classList.remove('on');
+
+  // Mostrar UI coop
+  document.getElementById('coopHud').style.display = 'flex';
+  document.getElementById('coopBottomHud').style.display = 'flex';
+  document.getElementById('coopMobileCtrl').style.display = 'flex';
+  // El wordBox lo reutilizamos del solo (queda centrado arriba con borde verde)
+  document.getElementById('wordBox').style.display = 'block';
+  document.getElementById('hintBox').style.display = 'block';
+
+  coopState = buildCoopState();
+  G = coopState; // para reusar funciones de cloud/decor
+
+  // Palabras
+  coopState.wordList = shuffle(WORDS[2].list);
+  coopState.word = coopState.wordList[0];
+
+  buildClouds();
+  buildDecors();
+
+  coopKeys.p1Left = coopKeys.p1Right = coopKeys.p2Left = coopKeys.p2Right = false;
+
+  updateCoopHud();
+  updateCoopWord();
+
+  // Spawn con rampa
+  coopState.spawnPhase = 0;
+  function rampSpawnCoop() {
+    if (!coopState || !coopState.running) return;
+    coopSpawnLetter();
+    coopState.spawnPhase++;
+    const ratio = Math.min(coopState.spawnPhase / 8, 1);
+    const interval = coopState.spawnInterval * (2.6 - 1.6 * ratio);
+    coopState.spawnTimer = setTimeout(rampSpawnCoop, interval);
+  }
+  coopState.spawnTimer = setTimeout(rampSpawnCoop, 1800);
+
+  coopState.running = true;
+  coopState.paused = false;
+  if (musicEnabled) startMusic(1);
+
+  cancelAnimationFrame(loopId);
+  loopId = requestAnimationFrame(coopLoop);
+}
+
+/* ── Spawn letter (un solo array compartido) ── */
+function coopSpawnLetter() {
+  if (!coopState.running || coopState.paused) return;
+  const needed = uniqueLetters(coopState.word).filter(l => !coopState.collected.has(l));
+  let letter;
+  // Ratio bueno alto porque son 2 jugadores compartiendo palabra
+  if (needed.length > 0 && Math.random() < 0.55) {
+    letter = needed[Math.floor(Math.random()*needed.length)];
+  } else {
+    letter = ALL_LETTERS[Math.floor(Math.random()*ALL_LETTERS.length)];
+  }
+  const isGood = needed.includes(letter);
+  const isBad = !coopState.word.includes(letter);
+  coopState.letters.push({
+    letter,
+    x: 20 + Math.random() * (canvas.width - 80),
+    y: -70,
+    isGood: isGood, // siempre con hint verde para apoyar la cooperación
+    isBad,
+  });
+}
+
+/* ── Update coop ── */
+function coopUpdate() {
+  if (!coopState.running || coopState.paused) return;
+
+  moveClouds();
+
+  const W = canvas.width;
+  const H = canvas.height;
+
+  // Mover ambos jugadores (sin colisión entre sí — pueden cruzarse)
+  const movePlayer = (p, leftKey, rightKey) => {
+    if (leftKey)       { p.px = Math.max(10, p.px - 8); p.pDir = -1; }
+    else if (rightKey) { p.px = Math.min(W - 80, p.px + 8); p.pDir = 1; }
+    else               { p.pDir = 0; }
+  };
+  movePlayer(coopState.p1, coopKeys.p1Left, coopKeys.p1Right);
+  movePlayer(coopState.p2, coopKeys.p2Left, coopKeys.p2Right);
+
+  // Letras: para cada letra, comprobar colisión con AMBOS jugadores
+  const plTop = H - GROUND_H - 72;
+  const collR = 65;
+
+  for (let i = coopState.letters.length - 1; i >= 0; i--) {
+    const lt = coopState.letters[i];
+    lt.y += coopState.speed;
+
+    const ltCX = lt.x + 29;
+    const ltCY = lt.y + 29;
+
+    // P1
+    const p1CX = coopState.p1.px + 34;
+    if (Math.abs(ltCX - p1CX) < collR && ltCY > plTop - 20 && ltCY < plTop + 60) {
+      coopHandleCollect(lt, i, 1);
+      continue;
+    }
+    // P2
+    const p2CX = coopState.p2.px + 34;
+    if (Math.abs(ltCX - p2CX) < collR && ltCY > plTop - 20 && ltCY < plTop + 60) {
+      coopHandleCollect(lt, i, 2);
+      continue;
+    }
+
+    // Letra escapó
+    if (lt.y > H + 10) {
+      const needed = uniqueLetters(coopState.word);
+      if (needed.includes(lt.letter) && !coopState.collected.has(lt.letter)) {
+        coopLoseLife('¡Letra escapó!');
+        if (!coopState.running) return;
+      }
+      coopState.letters.splice(i, 1);
+    }
+  }
+}
+
+/* ── Recoger letra: cuál jugador la atrapó ── */
+function coopHandleCollect(lt, idx, who) {
+  coopState.letters.splice(idx, 1);
+  const me = who === 1 ? coopState.p1 : coopState.p2;
+  const other = who === 1 ? coopState.p2 : coopState.p1;
+  const now = performance.now();
+
+  if (coopState.word.includes(lt.letter) && !coopState.collected.has(lt.letter)) {
+    // ✅ Letra correcta nueva (para el equipo)
+    coopState.collected.add(lt.letter);
+    coopState.totalLetters++;
+
+    // Combo individual + del equipo
+    me.combo++;
+    if (me.combo > me.maxCombo) me.maxCombo = me.combo;
+    const teamCombo = me.combo + other.combo;
+    if (teamCombo > coopState.maxComboTeam) coopState.maxComboTeam = teamCombo;
+
+    // Puntos base (escalan con combo individual)
+    const baseBonus = me.combo>=10?80 : me.combo>=5?50 : me.combo>=3?30 : 20;
+
+    // ── BONUS DE SINERGIA ──
+    let synergyBonus = 0;
+    const timeSinceOther = now - other.lastCatchAt;
+    if (other.lastCatchAt > 0 && timeSinceOther < SYNERGY_WINDOW) {
+      synergyBonus = 40;
+      coopState.synergies++;
+      showSynergy();
+      drawCoopSyncLine();
+    }
+
+    const totalBonus = baseBonus + synergyBonus;
+    me.score += totalBonus;
+    coopState.teamScore += totalBonus;
+    me.lastCatchAt = now;
+
+    sfxCollect();
+    spawnStars(lt.x + 29, lt.y + 29, synergyBonus > 0 ? 6 : 3);
+    updateCoopHud();
+    updateCoopWord();
+    floatMsg((synergyBonus > 0 ? `⚡ SINERGIA +${totalBonus}` : `✅ P${who} +${totalBonus}`),
+             (synergyBonus > 0 ? '#ffd600' : (who === 1 ? '#69f0ae' : '#40c4ff')));
+
+    // ¿Palabra completa?
+    if (uniqueLetters(coopState.word).every(l => coopState.collected.has(l))) {
+      coopWordComplete();
+    }
+  } else if (coopState.word.includes(lt.letter) && coopState.collected.has(lt.letter)) {
+    // ya recogida — neutral
+    sfxCollect();
+  } else {
+    // ❌ Incorrecta — reset combo del que falló, perder vida del equipo
+    me.combo = 0;
+    coopLoseLife(`❌ P${who} falló`);
+  }
+}
+
+function coopWordComplete() {
+  coopState.words++;
+  coopState.perfectWord = !coopState.wordFailed;
+  const wBonus = 120 + (coopState.perfectWord ? 60 : 0);
+  coopState.teamScore += wBonus;
+
+  // El bonus de palabra se reparte 50/50
+  coopState.p1.score += wBonus / 2;
+  coopState.p2.score += wBonus / 2;
+
+  sfxWord();
+  showWordFlash();
+  spawnStars(canvas.width / 2, canvas.height / 2, 16);
+  floatMsg(`🏆 ¡PALABRA EN EQUIPO! +${wBonus}`, '#ffd600');
+
+  // Velocidad sube un poquito
+  coopState.speed += 0.18;
+
+  // ¿Victoria?
+  if (coopState.words >= coopState.goalWords) {
+    setTimeout(() => coopDeclareVictory(), 1200);
+    return;
+  }
+
+  // Siguiente palabra
+  setTimeout(() => {
+    if (!coopState.running) return;
+    coopState.letters = [];
+    coopState.collected.clear();
+    coopState.wordFailed = false;
+    coopState.wordIdx++;
+    if (coopState.wordIdx >= coopState.wordList.length) {
+      coopState.wordList = shuffle(WORDS[2].list);
+      coopState.wordIdx = 0;
+    }
+    coopState.word = coopState.wordList[coopState.wordIdx];
+    updateCoopWord();
+  }, 1100);
+
+  updateCoopHud();
+}
+
+function coopLoseLife(msg) {
+  coopState.lives--;
+  coopState.wordFailed = true;
+  sfxWrong();
+  floatMsg(msg + ' -❤️', '#ff5252');
+  updateCoopHud();
+  if (coopState.lives <= 0) {
+    coopGameOver();
+  }
+}
+
+function coopGameOver() {
+  coopState.running = false;
+  stopMusic();
+  cancelAnimationFrame(loopId);
+  clearTimeout(coopState.spawnTimer);
+  sfxGameOver();
+
+  // Mostrar pantalla de derrota cooperativa (usamos coopWinPanel con texto distinto)
+  document.getElementById('coopWinTitle').textContent = '💔 Sin vidas';
+  document.getElementById('coopWinE1').textContent = SKINS[coopP1Skin].emoji;
+  document.getElementById('coopWinE2').textContent = SKINS[coopP2Skin].emoji;
+  document.getElementById('coopWinTotal').textContent = coopState.teamScore;
+  document.getElementById('coopWinWords').textContent = coopState.words;
+  document.getElementById('coopWinSynergy').textContent = coopState.synergies;
+  document.getElementById('coopWinMaxCombo').textContent = coopState.maxComboTeam;
+  show('coopWinPanel');
+}
+
+function coopDeclareVictory() {
+  coopState.running = false;
+  coopState.won = true;
+  stopMusic();
+  cancelAnimationFrame(loopId);
+  clearTimeout(coopState.spawnTimer);
+  sfxWord();
+
+  document.getElementById('coopWinTitle').textContent = '🏆 ¡EQUIPO IMPARABLE!';
+  document.getElementById('coopWinE1').textContent = SKINS[coopP1Skin].emoji;
+  document.getElementById('coopWinE2').textContent = SKINS[coopP2Skin].emoji;
+  document.getElementById('coopWinTotal').textContent = coopState.teamScore;
+  document.getElementById('coopWinWords').textContent = coopState.words;
+  document.getElementById('coopWinSynergy').textContent = coopState.synergies;
+  document.getElementById('coopWinMaxCombo').textContent = coopState.maxComboTeam;
+  show('coopWinPanel');
+  launchConfetti(80);
+}
+
+function coopToMenu() {
+  if (coopState) {
+    coopState.running = false;
+    clearTimeout(coopState.spawnTimer);
+    coopState = null;
+  }
+  stopMusic();
+  cancelAnimationFrame(loopId);
+  coopKeys.p1Left = coopKeys.p1Right = coopKeys.p2Left = coopKeys.p2Right = false;
+
+  document.body.classList.remove('coop-mode');
+  document.body.classList.add('solo-mode');
+
+  document.getElementById('coopHud').style.display = 'none';
+  document.getElementById('coopBottomHud').style.display = 'none';
+  document.getElementById('coopMobileCtrl').style.display = 'none';
+  document.getElementById('wordBox').style.display = 'none';
+  document.getElementById('hintBox').style.display = 'none';
+
+  hide('coopWinPanel');
+  hide('coopSetupPanel');
+  hide('gameOverPanel');
+
+  currentMode = 'solo';
+  G = buildState(1);
+  G.themeIdx = global.manualTheme || 0;
+  G.skinIdx  = global.manualSkin  || 0;
+  buildClouds(); buildDecors();
+  render();
+
+  document.getElementById('soloDiffRow').innerHTML = '';
+  show('menuPanel');
+}
+
+/* ── HUD coop ── */
+function updateCoopHud() {
+  document.getElementById('coopP1Emoji').textContent = SKINS[coopP1Skin].emoji;
+  document.getElementById('coopP2Emoji').textContent = SKINS[coopP2Skin].emoji;
+  document.getElementById('coopP1Score').textContent = Math.round(coopState.p1.score);
+  document.getElementById('coopP2Score').textContent = Math.round(coopState.p2.score);
+  document.getElementById('coopP1Combo').textContent = coopState.p1.combo;
+  document.getElementById('coopP2Combo').textContent = coopState.p2.combo;
+  document.getElementById('coopP1ComboNum').textContent = coopState.p1.combo;
+  document.getElementById('coopP2ComboNum').textContent = coopState.p2.combo;
+  document.getElementById('coopP1ComboFill').style.width = Math.min(coopState.p1.combo/10*100, 100) + '%';
+  document.getElementById('coopP2ComboFill').style.width = Math.min(coopState.p2.combo/10*100, 100) + '%';
+  document.getElementById('coopTeamScore').textContent = coopState.teamScore;
+  document.getElementById('coopLives').textContent =
+    '❤️'.repeat(Math.max(0, coopState.lives)) + '🖤'.repeat(Math.max(0, coopState.maxLives - coopState.lives));
+
+  // Progress
+  const total = uniqueLetters(coopState.word).length;
+  const done = coopState.collected.size;
+  document.getElementById('coopProgNum').textContent = done + '/' + total + ' · 🏁' + coopState.words + '/' + coopState.goalWords;
+}
+
+function updateCoopWord() {
+  const box = document.getElementById('wordBox');
+  let html = '';
+  for (const c of coopState.word) {
+    if (coopState.collected.has(c)) {
+      html += `<span style="color:#69f0ae;text-shadow:0 0 10px #00c853">${c}</span>`;
+    } else {
+      html += `<span style="color:rgba(255,255,255,0.38)">${c}</span>`;
+    }
+  }
+  box.innerHTML = html;
+  document.getElementById('hintBox').textContent = (WORDS[2].hints || {})[coopState.word] || '📝 Forma la palabra en equipo';
+  updateCoopHud();
+}
+
+/* ── Visual de sinergia ── */
+function showSynergy() {
+  const el = document.getElementById('coopSynergy');
+  el.classList.remove('on');
+  void el.offsetWidth; // reflow para reiniciar animación
+  el.classList.add('on');
+  setTimeout(() => el.classList.remove('on'), 900);
+  // Sonido especial sinergia
+  [659, 880, 1175].forEach((f,i) => tone(f, 'sine', 0.18, 0.38, i*0.04));
+}
+
+function drawCoopSyncLine() {
+  const svg = document.getElementById('coopSyncLine');
+  const line = svg.querySelector('line');
+  const H = canvas.height;
+  const py = H - GROUND_H - 36;
+  // Coordenadas en el sistema del canvas vs SVG full-size
+  const rect = canvas.getBoundingClientRect();
+  const wrapRect = wrap.getBoundingClientRect();
+  const scaleX = rect.width / canvas.width;
+  const scaleY = rect.height / canvas.height;
+  const x1 = (coopState.p1.px + 34) * scaleX;
+  const y1 = py * scaleY;
+  const x2 = (coopState.p2.px + 34) * scaleX;
+  const y2 = py * scaleY;
+  line.setAttribute('x1', x1);
+  line.setAttribute('y1', y1);
+  line.setAttribute('x2', x2);
+  line.setAttribute('y2', y2);
+  svg.classList.add('on');
+  setTimeout(() => svg.classList.remove('on'), 600);
+}
+
+/* ── Render coop ── */
+function coopRender() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  // Background
+  const W = canvas.width, H = canvas.height;
+  const th = getTheme(coopState.themeIdx);
+  const sky = ctx.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, th.skyTop);
+  sky.addColorStop(0.7, th.skyBot);
+  sky.addColorStop(1, th.groundTop);
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, W, H);
+  // Clouds
+  ctx.fillStyle = 'rgba(255,255,255,0.82)';
+  for (const c of coopState.clouds) {
+    ctx.beginPath();
+    ctx.ellipse(c.x, c.y, c.w, c.h, 0, 0, Math.PI*2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(c.x - c.w*0.38, c.y + c.h*0.1, c.w*0.62, c.h*0.82, 0, 0, Math.PI*2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(c.x + c.w*0.38, c.y + c.h*0.15, c.w*0.58, c.h*0.76, 0, 0, Math.PI*2);
+    ctx.fill();
+  }
+  // Ground
+  const grd = ctx.createLinearGradient(0, H-GROUND_H, 0, H);
+  grd.addColorStop(0, th.groundTop);
+  grd.addColorStop(1, th.groundBot);
+  ctx.fillStyle = grd;
+  ctx.fillRect(0, H-GROUND_H, W, GROUND_H);
+  ctx.strokeStyle = th.groundLine;
+  ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(0, H-GROUND_H); ctx.lineTo(W, H-GROUND_H); ctx.stroke();
+  // Decor
+  ctx.font = '26px serif';
+  ctx.textBaseline = 'bottom';
+  for (const d of coopState.decors) {
+    ctx.fillText(d.emoji, d.x, H - GROUND_H - 2);
+  }
+  // Letras (con borde verde si son buenas — pista coop)
+  for (const lt of coopState.letters) {
+    const rx = lt.x - 1, ry = lt.y - 1;
+    const r = 12;
+    ctx.fillStyle   = lt.isGood ? '#e8f5e9' : '#f0f8ff';
+    ctx.strokeStyle = lt.isGood ? '#4caf50' : '#0288d1';
+    ctx.lineWidth   = 3;
+    roundRect(rx, ry, 58, 58, r);
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = 'rgba(0,0,0,0.08)';
+    roundRect(rx, ry+42, 58, 16, [0,0,r,r]);
+    ctx.fill();
+    ctx.fillStyle    = lt.isGood ? '#2e7d32' : '#01579b';
+    ctx.font         = 'bold 34px "Fredoka One", cursive';
+    ctx.textAlign    = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(lt.letter, lt.x+28, lt.y+28);
+  }
+  // Jugadores
+  const now = performance.now();
+  const py = H - GROUND_H - 72;
+  [coopState.p1, coopState.p2].forEach(p => {
+    const skin = SKINS[p.skinIdx];
+    const flashRed = (p.flashRedUntil || 0) > now;
+    ctx.save();
+    if (flashRed) { ctx.shadowColor = '#ff0000'; ctx.shadowBlur = 22; }
+    else          { ctx.shadowColor = 'rgba(0,0,0,0.35)'; ctx.shadowBlur = 8; }
+    ctx.font = '62px serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    if (p.pDir < 0) {
+      ctx.translate(p.px + 34, 0);
+      ctx.scale(-1, 1);
+      ctx.fillText(skin.emoji, 0, py + 68);
+    } else {
+      ctx.fillText(skin.emoji, p.px + 34, py + 68);
+    }
+    ctx.restore();
+    // Indicador P1/P2 bajo el suelo
+    ctx.fillStyle = p.side === 1 ? 'rgba(105,240,174,0.9)' : 'rgba(64,196,255,0.9)';
+    ctx.font = 'bold 13px "Fredoka One", cursive';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.fillText('P' + p.side, p.px + 34, H - GROUND_H + 4);
+  });
+}
+
+function coopLoop(ts) {
+  if (!coopState || !coopState.running) return;
+  loopId = requestAnimationFrame(coopLoop);
+  if (!coopState.paused) coopUpdate();
+  coopRender();
+}
+
+/* ════════════════════════════════════════════════════
+   INPUT COOPERATIVO — teclado y táctil
+════════════════════════════════════════════════════ */
+window.addEventListener('keydown', e => {
+  if (currentMode !== 'coop' || !coopState || !coopState.running) return;
+  if (coopState.paused) return;
+  if (e.code === 'KeyA') { coopKeys.p1Left = true;  e.preventDefault(); }
+  if (e.code === 'KeyD') { coopKeys.p1Right = true; e.preventDefault(); }
+  if (e.code === 'ArrowLeft')  { coopKeys.p2Left = true;  e.preventDefault(); }
+  if (e.code === 'ArrowRight') { coopKeys.p2Right = true; e.preventDefault(); }
+});
+window.addEventListener('keyup', e => {
+  if (currentMode !== 'coop') return;
+  if (e.code === 'KeyA')       coopKeys.p1Left = false;
+  if (e.code === 'KeyD')       coopKeys.p1Right = false;
+  if (e.code === 'ArrowLeft')  coopKeys.p2Left = false;
+  if (e.code === 'ArrowRight') coopKeys.p2Right = false;
+});
+
+/* Touch coop controls */
+function bindCoopBtn(id, setKey) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.addEventListener('touchstart', e => { e.preventDefault(); unlockAudio(); if (coopState && coopState.running && !coopState.paused) setKey(true); }, { passive:false });
+  el.addEventListener('touchend',   e => { e.preventDefault(); setKey(false); }, { passive:false });
+  el.addEventListener('mousedown',  () => { if (coopState && coopState.running && !coopState.paused) setKey(true); });
+  el.addEventListener('mouseup',    () => setKey(false));
+  el.addEventListener('mouseleave', () => setKey(false));
+}
+bindCoopBtn('coopBtnP1Left',  v => coopKeys.p1Left  = v);
+bindCoopBtn('coopBtnP1Right', v => coopKeys.p1Right = v);
+bindCoopBtn('coopBtnP2Left',  v => coopKeys.p2Left  = v);
+bindCoopBtn('coopBtnP2Right', v => coopKeys.p2Right = v);
+
+/* ════════════════════════════════════════════════════
+   FIN MODO COOPERATIVO
+════════════════════════════════════════════════════ */
+
+/* ════════════════════════════════════════════════════
+   INIT
+════════════════════════════════════════════════════ */
+initAudio();
+// Initial background render — muestra el mundo detrás de la pantalla de inicio
+G = buildState(1);
+G.themeIdx = 0; G.skinIdx = 0;
+buildClouds(); buildDecors();
+render();
+
+/* ════════════════════════════════════════════════════
+   GUÍA DE VOZ AUTOMÁTICA — CAZADOR DE LETRAS
+════════════════════════════════════════════════════ */
+
+const PASOS = [
+  {
+    texto: `¡Bienvenido a Cazador de Letras! Soy tu guía de voz. Antes de jugar, elige qué modo quieres usar.`,
+    hl: null
+  },
+  {
+    texto: `Tienes tres modos disponibles. El primero es Solitario: una aventura tú contra el reloj, ideal para empezar. El segundo es Cooperativo, donde dos jugadores comparten pantalla y trabajan juntos para formar palabras. El tercero es Versus, donde dos jugadores compiten en pantalla dividida con poderes para sabotearse.`,
+    hl: '.mode-cards'
+  },
+  {
+    texto: `Selecciona el modo que prefieras. Si vas a jugar tú solo, elige Solitario. Si tienes a alguien a tu lado, prueba Cooperativo o Versus. Cuando estés listo, vuelve aquí y continúa el tutorial mientras juegas.`,
+    hl: '.mode-cards'
+  },
+  {
+    texto: `Una vez en partida, en la parte superior central verás la palabra que debes formar. Aparecen guiones, uno por cada letra. Tu misión es atrapar las letras correctas que caen del cielo para completarla.`,
+    hl: '#wordBox'
+  },
+  {
+    texto: `Arriba a la izquierda están tu puntuación y el nivel actual. A la derecha están tus vidas en forma de corazones. Si pierdes todos los corazones, el juego termina.`,
+    hl: '#hud'
+  },
+  {
+    texto: `En la parte inferior hay dos barras. La barra izquierda es tu Combo: si atrapas letras correctas seguidas sin errores, el combo sube y multiplica tus puntos. La barra derecha muestra cuántas letras llevas de la palabra actual.`,
+    hl: '#bottomHud'
+  },
+  {
+    texto: `Para mover al personaje usa las flechas izquierda y derecha de tu teclado. En celular, usa los botones de flecha que ves abajo. Muévete rápido para posicionarte bajo la letra que necesitas.`,
+    hl: '#mobileCtrl'
+  },
+  {
+    texto: `Las letras caen desde arriba en distintas columnas. Cuando veas caer la letra que necesitas, muévete bajo ella y déjala aterrizar sobre ti para recogerla. Si tocas una letra incorrecta, pierdes una vida y el combo se reinicia.`,
+    hl: null
+  },
+  {
+    texto: `Al completar una palabra recibirás puntos de bonificación y una animación de celebración. Luego aparecerá una nueva palabra inmediatamente. ¡Mantente alerta!`,
+    hl: null
+  },
+  {
+    texto: `Conforme avanzas de nivel, las letras caen más rápido y las palabras son más largas. También desbloquearás nuevos personajes como el gato, el conejo o el dragón, y nuevos fondos de mundo.`,
+    hl: null
+  },
+  {
+    texto: `En la esquina superior derecha están tus controles. El botón de nota musical activa o silencia la música. El trofeo abre tu Colección para ver logros y cambiar de personaje. El botón de pausa detiene el juego.`,
+    hl: '#hudButtons'
+  },
+  {
+    texto: `En tu Colección también encontrarás los Perks: habilidades especiales que se desbloquean al obtener ciertos logros. Por ejemplo, vidas extra, puntos dobles, o letras que caen más despacio.`,
+    hl: null
+  },
+  {
+    texto: `¡Eso es todo! Ya sabes cómo jugar. Muévete rápido, atrapa solo las letras correctas, y mantén tu combo alto para conseguir la máxima puntuación. ¡Mucha suerte, Cazador!`,
+    hl: null
+  }
+];
+
+
+/* ── Lanzar juego + guía desde el botón de inicio ── */
+function launchWithGuide() {
+  // Ocultar pantalla de inicio con animación
+  const intro = document.getElementById('introScreen');
+  intro.classList.add('fade-out');
+  setTimeout(() => { intro.style.display = 'none'; }, 620);
+
+  // Asegurar audio activo
+  unlockAudio();
+
+  // Mostrar el menú con el selector de modos (NO iniciar partida directa)
+  show('menuPanel');
+
+  // Iniciar guía tras pequeña pausa
+  guiaActiva = true;
+  guiaPaso   = 0;
+  setTimeout(siguientePaso, 700);
+}
+
+/* ── Reproducir el paso actual ── */
+function siguientePaso() {
+  if (!guiaActiva || guiaPaso >= PASOS.length) {
+    terminarGuia();
+    return;
+  }
+
+  const paso = PASOS[guiaPaso];
+
+  // Mostrar barra con texto
+  document.getElementById('vbText').textContent = paso.texto;
+  const bar = document.getElementById('voiceBar');
+  bar.classList.remove('paused');
+  bar.classList.add('visible');
+
+  // Resaltar elemento si aplica
+  if (paso.hl) resaltarEl(paso.hl);
+  else quitarResalte();
+
+  // Narrar
+  narrar(paso.texto, () => {
+    quitarResalte();
+    guiaPaso++;
+    guiaTimer = setTimeout(siguientePaso, 420);
+  });
+}
+
+/* ── Síntesis de voz ── */
+function narrar(texto, alTerminar) {
+  if (!window.speechSynthesis) {
+    guiaTimer = setTimeout(alTerminar, 4500);
+    return;
+  }
+  window.speechSynthesis.cancel();
+
+  const u = new SpeechSynthesisUtterance(texto);
+  u.lang   = 'es-MX';
+  u.rate   = 0.90;
+  u.pitch  = 1.0;
+  u.volume = 1.0;
+
+  // Buscar voz en español
+  const voces   = window.speechSynthesis.getVoices();
+  const vozEs   = voces.find(v => v.lang === 'es-MX')
+               || voces.find(v => v.lang === 'es-ES')
+               || voces.find(v => v.lang.startsWith('es'))
+               || null;
+  if (vozEs) u.voice = vozEs;
+
+  guiaUtter  = u;
+  u.onend    = () => { guiaUtter = null; if (alTerminar) alTerminar(); };
+  u.onerror  = () => { guiaUtter = null; if (alTerminar) alTerminar(); };
+
+  window.speechSynthesis.speak(u);
+}
+
+/* ── Saltar paso actual ── */
+function skipStep() {
+  if (window.speechSynthesis) window.speechSynthesis.cancel();
+  clearTimeout(guiaTimer);
+  quitarResalte();
+  if (!guiaActiva) return;
+  guiaPaso++;
+  guiaTimer = setTimeout(siguientePaso, 150);
+}
+
+/* ── Terminar guía ── */
+function terminarGuia() {
+  guiaActiva = false;
+  if (window.speechSynthesis) window.speechSynthesis.cancel();
+  quitarResalte();
+  const bar = document.getElementById('voiceBar');
+  bar.classList.remove('visible');
+}
+
+/* ── Resalte visual ── */
+let _elResaltado = null;
+function resaltarEl(selector) {
+  quitarResalte();
+  const el = document.querySelector(selector);
+  if (el) { el.classList.add('guide-hl'); _elResaltado = el; }
+}
+function quitarResalte() {
+  if (_elResaltado) { _elResaltado.classList.remove('guide-hl'); _elResaltado = null; }
+}
+
+// Cargar voces de forma asíncrona (algunos navegadores las cargan tarde)
+if (window.speechSynthesis) {
+  window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
+  window.speechSynthesis.getVoices();
+}
+
+</script>
+</body>
+</html>
